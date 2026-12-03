@@ -168,12 +168,12 @@ gl_FragColor=vec4(c,1.);
         // De eerste laag zeeft de heldere delen uit de scène; elke volgende smeert de
         // vorige nog eens uit op de halve maat, zodat de schijn steeds wijder wordt.
         // Het klaargemaakte doek van een laag is altijd m.a.
-        if (i === 0) draw(bright, m.b);
-        else {
-          blur.uniforms.map.value = mips[i - 1].a.texture;
-          blur.uniforms.dir.value.set(1 / m.w, 0);
-          draw(blur, m.b);
-        }
+        if (i === 0) draw(bright, m.a);
+        // Elke laag gaat liggend én staand door de veeg, anders wordt de schijn
+        // een streep in plaats van een hof.
+        blur.uniforms.map.value = (i === 0 ? m.a : mips[i - 1].a).texture;
+        blur.uniforms.dir.value.set(1 / m.w, 0);
+        draw(blur, m.b);
         blur.uniforms.map.value = m.b.texture;
         blur.uniforms.dir.value.set(0, 1 / m.h);
         draw(blur, m.a);

@@ -61,7 +61,7 @@ export function createWorld({
   const camera = new T.PerspectiveCamera(44, 1, 0.5, 6000);
   // Sky dome: zenith colour fading to the haze on the horizon, a warm glow round the
   // sun. It travels with the camera, so the horizon never comes closer.
-  // Er hangen ook wolken in: een laag op 900 m waar de kijkrichting doorheen prikt, met
+  // Er hangen ook wolken in: een laag op 620 m waar de kijkrichting doorheen prikt, met
   // ruis die met de wind meeschuift. Het weer bepaalt hoe dicht het dek is (cover), dus
   // je ziet een bui aankomen. 's Nachts komen de sterren en de maan erbij; overdag staat
   // er een echte zonneschijf, die door de gloed in post.mjs gaat stralen.
