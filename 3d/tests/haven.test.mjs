@@ -115,7 +115,7 @@ test('drift lines from 3° between heading and course over ground; current arrow
 });
 
 test('tilt-shift: sharp across the ship, blur growing to the top and bottom of the screen', async () => {
-  const { blurAt, TILT, createTiltShift } = await import('../src/render/tilt-shift.mjs');
+  const { blurAt, TILT, createPostFx } = await import('../src/render/post.mjs');
   assert.equal(blurAt(0.5, 0.5), 0);
   assert(blurAt(0.5 + TILT.band, 0.5) < 1e-9, 'the whole band is sharp');
   assert(blurAt(0.85, 0.5) > blurAt(0.75, 0.5) && blurAt(0.15, 0.5) > 0);
@@ -124,7 +124,24 @@ test('tilt-shift: sharp across the ship, blur growing to the top and bottom of t
     blurAt(0.3, 0.3) === 0 && blurAt(0.9, 0.3) > blurAt(0.9, 0.5),
     'the band follows the ship',
   );
-  assert.equal(createTiltShift({}), null, 'no pass without a real renderer');
+  assert.equal(createPostFx({}), null, 'no pass without a real renderer');
+});
+
+test('gloed: alleen boven wit, met een zachte knie, en nachts eerder en sterker', async () => {
+  const { bloomWeight, BLOOM, thresholdAt, strengthAt } = await import('../src/render/post.mjs');
+  assert.equal(bloomWeight(0.2), 0, 'een gewone grijze gevel gloeit niet');
+  assert.equal(bloomWeight(BLOOM.day - BLOOM.knee), 0, 'tot de knie nog niets');
+  assert(bloomWeight(3) > bloomWeight(2), 'feller licht gloeit meer');
+  assert(Math.abs(bloomWeight(3) - (3 - BLOOM.day)) < 1e-9, 'ver boven de knie: het overschot');
+  const mid = bloomWeight(BLOOM.day);
+  assert(mid > 0 && mid < BLOOM.knee, 'op de drempel is het nog zacht');
+  for (const [a, b] of [
+    [0.1, 0.2],
+    [0.9, 1.4],
+    [1.9, 2.0],
+  ])
+    assert(bloomWeight(b) >= bloomWeight(a), 'nooit dalend');
+  assert(thresholdAt(1) < thresholdAt(0) && strengthAt(1) > strengthAt(0), 'de nacht gloeit');
 });
 
 test('T steps 3× → 6× → 12× and back; every tempo is a valid saved tempo', async () => {
