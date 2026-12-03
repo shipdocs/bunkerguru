@@ -22,10 +22,10 @@ const mixHex = (a, b, t) => {
 // Colours and intensities for the scene. Night stays readable: deep blue, not black.
 export function skyLook(daySeconds) {
   const { night, dusk } = daylight(daySeconds);
-  const day = { sky: '#3d97e3', fog: '#c2e0f0', sun: '#ffe9bf' };
+  const day = { sky: '#4e86b0', fog: '#c4d2d3', sun: '#ffe9bf' };
   // Sunrise and sunset: the zenith stays blue, the horizon glows.
-  const eve = { sky: '#6f93d6', fog: '#f8c79a', sun: '#ffa85a' };
-  const dark = { sky: '#0b1830', fog: '#182841', sun: '#9fb6ff' };
+  const eve = { sky: '#526b9e', fog: '#e8b588', sun: '#ffa85a' };
+  const dark = { sky: '#0a1429', fog: '#293f56', sun: '#9fb6ff' };
   const lit = (k) => mixHex(mixHex(day[k], eve[k], dusk * (1 - night)), dark[k], night);
   return {
     night,
@@ -33,9 +33,9 @@ export function skyLook(daySeconds) {
     sky: lit('sky'),
     fog: lit('fog'),
     sunColor: lit('sun'),
-    sun: mix(3.3, 0.35, night),
-    hemi: mix(1.15, 0.75, night),
-    exposure: mix(1.04, 1.05, night),
+    sun: mix(3.05, 0.27, night),
+    hemi: mix(1.12, 0.56, night),
+    exposure: mix(1.02, 1.07, night),
   };
 }
 

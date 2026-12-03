@@ -1,10 +1,9 @@
 import * as T from '../../vendor/three.js';
 // Tilt-shift: the miniature look. The scene is drawn into a texture, then shown with
-// a sharp band across the ship and a growing blur above and below it, plus a touch
-// more colour. One extra full-screen pass: it costs a little, it does not save
+// a sharp band across the ship and a soft blur above and below it. One extra full-screen pass: it costs a little, it does not save
 // drawing by itself. Off in the light graphics mode (phones) and in the wheelhouse.
 // strength(focusY) is pure, so the band can be tested: 0 inside it, 1 at the edges.
-export const TILT = { band: 0.16, reach: 0.42, maxBlur: 7 };
+export const TILT = { band: 0.16, reach: 0.42, maxBlur: 2.8 };
 export function blurAt(y, focusY = 0.5, t = TILT) {
   const d = Math.max(0, Math.abs(y - focusY) - t.band) / t.reach;
   const k = Math.min(1, d);
@@ -31,7 +30,7 @@ s+=texture2D(map,vUv+r*vec2(.0,1.)).rgb;s+=texture2D(map,vUv+r*vec2(.87,.5)).rgb
 s+=texture2D(map,vUv+r*vec2(.0,-1.)).rgb;s+=texture2D(map,vUv+r*vec2(-.87,-.5)).rgb;s+=texture2D(map,vUv+r*vec2(-.87,.5)).rgb;
 s+=texture2D(map,vUv+r*vec2(.5,.0)).rgb;s+=texture2D(map,vUv+r*vec2(-.25,.43)).rgb;s+=texture2D(map,vUv+r*vec2(-.25,-.43)).rgb;
 c=s/10.;}
-float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,1.18);gl_FragColor=vec4(c,1.);
+gl_FragColor=vec4(c,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`,

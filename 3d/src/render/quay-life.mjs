@@ -2,8 +2,8 @@ import * as T from '../../vendor/three.js';
 import { shoreSegments, SHAPE, toWorld } from '../maps/index.mjs';
 // Life on the quays: lamp posts along every quay that light up at dusk and throw a warm
 // pool on the water below, Dutch flags that flutter on ships and buildings, and people
-// strolling along the waterfront at the busy spots. Cheap: two point clouds for all the
-// lamps, one waving material for every flag, one instanced mesh for all the people.
+// strolling along the waterfront at the busy spots. Cheap: one point cloud for the
+// lamps, instanced reflections, one waving material for every flag, one instanced mesh for all the people.
 const LAMP_GAP = 70; // metres of quay between two lamp posts
 
 function glowTexture() {
@@ -14,7 +14,7 @@ function glowTexture() {
     g = c?.createRadialGradient?.(32, 32, 1, 32, 32, 31);
   if (!g) return null;
   g.addColorStop(0, 'rgba(255,236,190,1)');
-  g.addColorStop(0.3, 'rgba(255,200,120,0.5)');
+  g.addColorStop(0.23, 'rgba(255,200,120,0.24)');
   g.addColorStop(1, 'rgba(255,170,80,0)');
   c.fillStyle = g;
   c.fillRect(0, 0, 64, 64);
@@ -77,7 +77,7 @@ export function flag(parent, x, y, z, size = 3, height = size * 1.4) {
 export function createQuayLife(scene, { strollers = [], light = false } = {}) {
   const tex = glowTexture();
   const { posts, pools } = lampSpots();
-  const pointCloud = (pts, size, opacity) => {
+  const pointCloud = (pts, size) => {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
     const m = new T.PointsMaterial({
@@ -96,10 +96,48 @@ export function createQuayLife(scene, { strollers = [], light = false } = {}) {
     scene.add(p);
     return p;
   };
-  const lamps = pointCloud(posts, 16, 1),
-    poolsOnWater = pointCloud(pools, 34, 0.5);
+  const lamps = pointCloud(posts, 7);
   lamps.name = 'quay lamp posts';
-  poolsOnWater.name = 'lamp light on the water';
+
+  // Keep the reflection flat on the tide surface and stretch it away from the wall.
+  const poolsOnWater = new T.InstancedMesh(
+    new T.PlaneGeometry(10, 31).rotateX(-Math.PI / 2),
+    new T.ShaderMaterial({
+      uniforms: { time: { value: 0 }, strength: { value: 0 } },
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+      vertexShader: `varying vec2 vUv;varying vec3 worldPos;
+void main(){
+  vUv=uv;
+  vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);
+  worldPos=p.xyz;
+  gl_Position=projectionMatrix*viewMatrix*p;
+}`,
+      fragmentShader: `uniform float time;uniform float strength;varying vec2 vUv;varying vec3 worldPos;
+void main(){
+  vec2 p=vUv*2.-1.;
+  float ripple=sin(p.y*36.-time*2.)+sin(p.y*93.+time*3.);
+  float width=mix(.26,.64,vUv.y);
+  float mask=(1.-smoothstep(.06,width,abs(p.x+ripple*.075)))*(1.-smoothstep(.12,1.,abs(p.y)));
+  float bands=.32+.68*smoothstep(-.4,1.3,ripple);
+  float fade=1.-smoothstep(220.,950.,distance(worldPos,cameraPosition));
+  gl_FragColor=vec4(1.,.55,.22,mask*bands*strength*fade);
+}`,
+    }),
+    pools.length / 3,
+  );
+  const pool = new T.Object3D();
+  for (let i = 0; i < pools.length; i += 3) {
+    pool.position.set(pools[i], 0, pools[i + 2]);
+    pool.rotation.y = Math.atan2(posts[i] - pools[i], posts[i + 2] - pools[i + 2]);
+    pool.updateMatrix();
+    poolsOnWater.setMatrixAt(i / 3, pool.matrix);
+  }
+  poolsOnWater.name = 'lamp reflections';
+  poolsOnWater.userData.skipWaterMirror = true;
+  poolsOnWater.visible = false;
+  scene.add(poolsOnWater);
   // People: a few strolling to and fro along the water at each busy spot.
   const per = light ? 6 : 12,
     people = [];
@@ -145,9 +183,10 @@ export function createQuayLife(scene, { strollers = [], light = false } = {}) {
       flagMaterial.uniforms.time.value = time;
       const a = Math.max(0, (night - 0.25) / 0.75);
       lamps.material.opacity = a;
-      poolsOnWater.material.opacity = a * 0.45;
+      poolsOnWater.material.uniforms.time.value = time;
+      poolsOnWater.material.uniforms.strength.value = a * 0.38;
       lamps.visible = poolsOnWater.visible = a > 0.01;
-      poolsOnWater.position.y = level + 0.4;
+      poolsOnWater.position.y = level + 0.045;
       for (let i = 0; i < people.length; i++) {
         const p = people[i];
         p.off += p.speed * dt;

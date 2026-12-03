@@ -53,7 +53,7 @@ export function createWorld({
   renderer.shadowMap.enabled = quality.shadows;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.2; // a bright, saturated, toy-like harbour
+  renderer.toneMappingExposure = 1.02;
   const scene = new T.Scene();
   scene.background = new T.Color('#9fd4ea');
   scene.fog = new T.FogExp2('#cfe6ea', 0.00026);
@@ -94,6 +94,8 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
   sky.onBeforeRender = (r, sc, cam) => sky.position.copy(cam.position);
   scene.add(sky);
   const hemi = new T.HemisphereLight('#d6e9ff', '#b7a78c', 2.2);
+  const dayGround = new T.Color('#b7a78c'),
+    nightGround = new T.Color('#465972');
   scene.add(hemi);
   const sun = new T.DirectionalLight('#ffe2b0', 3.1);
   sun.position.set(-220, 220, 160);
@@ -213,6 +215,7 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
       }),
     );
     strip.castShadow = false;
+    strip.userData.skipWaterMirror = true;
     stripMeshes.push(strip);
     textSprite(
       (t.kind === 'terminal' ? '⛽ ' : t.yard ? 'W 🔧 ' : 'P ') + t.name,
@@ -334,7 +337,7 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
       g = c?.createRadialGradient?.(32, 32, 2, 32, 32, 30);
     if (g) {
       g.addColorStop(0, 'rgba(255,240,200,1)');
-      g.addColorStop(0.35, 'rgba(255,200,120,0.55)');
+      g.addColorStop(0.24, 'rgba(255,200,120,0.25)');
       g.addColorStop(1, 'rgba(255,180,90,0)');
       c.fillStyle = g;
       c.fillRect(0, 0, 64, 64);
@@ -360,7 +363,7 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
           ? { x: o.cx + o.tx * u * o.hl, z: o.cz + o.tz * u * o.hl }
           : toWorld(z.x0 + ((i + 0.5) / n) * (z.x1 - z.x0), (z.z0 + z.z1) / 2);
       sp.position.set(p.x, 11, p.z);
-      sp.scale.set(26, 26, 1);
+      sp.scale.set(8, 8, 1);
       lamps.add(sp);
     }
   }
@@ -380,7 +383,7 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
   const bulb = (mat, x, y, z, size = 14) => {
     const sp = new T.Sprite(mat);
     sp.position.set(x, y, z);
-    sp.scale.set(size, size, 1);
+    sp.scale.set(size * 0.48, size * 0.48, 1);
     bridgeLights.add(sp);
   };
   for (const br of bridges) {
@@ -426,7 +429,7 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
   const mastLight = (parent, h = 22) => {
     const sp = new T.Sprite(mastMat);
     sp.position.set(0, h, 0);
-    sp.scale.set(18, 18, 1);
+    sp.scale.set(7, 7, 1);
     parent.add(sp);
   };
   for (const m of [...trafficMeshes, ...rivalMeshes, ...customerMeshes]) mastLight(m);
@@ -508,6 +511,7 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
     sun.color.set(look.sunColor);
     sun.intensity = look.sun * (1 - gloom * 0.6);
     waterMat.uniforms.gloom.value = gloom;
+    hemi.groundColor.copy(dayGround).lerp(nightGround, look.night);
     hemi.intensity = look.hemi * (1 - gloom * 0.15);
     renderer.toneMappingExposure = look.exposure;
     waterMat.uniforms.night.value = look.night;
@@ -526,7 +530,10 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
     level = tideLevel(st.clock, st.tidePhase);
     if (waterMat.userData.mesh) waterMat.userData.mesh.position.y = level;
     for (const m of customerMeshes) m.position.y = level;
-    for (const m of stripMeshes) m.position.y = level;
+    for (const m of stripMeshes) {
+      m.position.y = level;
+      m.material.opacity = 0.18 - look.night * 0.11;
+    }
     for (const m of landmarks.floating) m.position.y = level;
     for (const m of mooredMeshes) m.position.y = level;
     return level;

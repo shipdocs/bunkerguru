@@ -26,8 +26,8 @@ function glowSprite(color, x, y, z, parent, size) {
       g = c?.createRadialGradient?.(32, 32, 1, 32, 32, 31);
     if (g) {
       g.addColorStop(0, 'rgba(255,255,255,1)');
-      g.addColorStop(0.18, 'rgba(255,255,255,0.85)');
-      g.addColorStop(0.45, 'rgba(255,255,255,0.25)');
+      g.addColorStop(0.16, 'rgba(255,255,255,0.5)');
+      g.addColorStop(0.42, 'rgba(255,255,255,0.12)');
       g.addColorStop(1, 'rgba(255,255,255,0)');
       c.fillStyle = g;
       c.fillRect(0, 0, 64, 64);
@@ -325,7 +325,7 @@ export function createBunkerTanker(profile, { editable = false } = {}) {
   ].map(([kind, x, y, z, material, color]) => ({
     kind,
     lamp: lamp(x, y, z, material, nav),
-    glow: glowSprite(color, x, y, z, nav, kind === 'stern' ? 9 : 11),
+    glow: glowSprite(color, x, y, z, nav, kind === 'stern' ? 3.5 : 4.5),
   }));
   // Moored (BPR 3.20): navigation lights off, one white all-round light instead
   // (simplified: on the wheelhouse mast rather than on the fairway side).
@@ -333,7 +333,7 @@ export function createBunkerTanker(profile, { editable = false } = {}) {
   mooring.name = 'Mooring-light';
   root.add(mooring);
   lamp(0, 11.15, L * 0.3, white, mooring);
-  const mooringGlow = glowSprite('#fff4d6', 0, 11.15, L * 0.3, mooring, 11);
+  const mooringGlow = glowSprite('#fff4d6', 0, 11.15, L * 0.3, mooring, 4.5);
   for (const z of [-L * 0.23, L * 0.13]) {
     lamp(0, 5.1, z, white, deckLights, 0.19);
     // Two bounded lights only; no shadow maps on mobile.
@@ -388,7 +388,7 @@ export function createBunkerTanker(profile, { editable = false } = {}) {
   // Per frame: each glow only inside its arc as seen from the camera, brighter at night.
   const eye = new T.Vector3();
   function lights(cameraWorld, night = 1) {
-    const strength = 0.35 + 0.65 * Math.min(1, Math.max(0, night));
+    const strength = 0.22 + 0.55 * Math.min(1, Math.max(0, night));
     for (const n of navLights) {
       if (!n.glow) continue;
       eye.copy(cameraWorld);

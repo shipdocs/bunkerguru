@@ -243,15 +243,19 @@ function createMirror(renderer, mesh, uniforms, scale = 0.5) {
     pm[6] = clip.y;
     pm[10] = clip.z + 1 - 0.003;
     pm[14] = clip.w;
-    // Name labels, rain and clouds stay out of the mirror (a mirrored word reads wrong,
-    // a cloud seen from below is a dark blot).
+    // Keep game markers and surface effects out of the reflected scenery.
     const now = performance.now();
     if (now - lastScan > 1000) {
       lastScan = now;
       sprites = [];
       scene.traverse(
         (o) =>
-          (o.isSprite || o.isPoints || o.name === 'cloud' || o.name === 'rain') && sprites.push(o),
+          (o.isSprite ||
+            o.isPoints ||
+            o.userData.skipWaterMirror ||
+            o.name === 'cloud' ||
+            o.name === 'rain') &&
+          sprites.push(o),
       );
     }
     const shown = sprites.filter((o) => o.visible);
@@ -348,11 +352,12 @@ float fres=.04+.96*pow(1.-cosv,5.);
 float deepness=smoothstep(2.,46.,d);
 vec3 body=mix(vec3(.05,.2,.19),vec3(.018,.085,.11),deepness);
 body=mix(body,body*1.25,.5*gust);
+body=mix(body,body*vec3(.27,.34,.49),night);
 // what it mirrors: the sky by day (horizon to zenith), the harbour on rich graphics
 vec3 rd=reflect(-v,n);vec3 sky=mix(fogCol,skyTop,smoothstep(0.,.55,rd.y));
 vec3 refl=sky;
 if(mirrorOn>.5){vec2 m=mp.xy/mp.w+n.xz*.06;vec4 h=texture2D(mirror,clamp(m,.001,.999));refl=mix(sky,h.rgb,h.a>0.?.92:0.);}
-vec3 color=mix(body,refl,clamp(fres*1.15+.06,0.,1.));
+vec3 color=mix(body,refl,clamp(fres*1.25+mix(.06,.13,night),0.,1.));
 // in the shadow of a hull, a crane or a bridge: darker, and no sun on the waves
 float shade=getShadowMask();color*=mix(.62,1.,shade);
 // the quay: a dark foot under the wall, then foam washing against it
@@ -361,8 +366,7 @@ float wob=sin(p.x*.37+time*.9)*sin(p.y*.33-time*.7);
 float lap=smoothstep(.55,1.,sin(d*.95-time*1.3+wob*1.1))*(1.-smoothstep(2.,12.,d))*.22;
 float edge=(1.-smoothstep(.5,1.7+wob*.5,d))*.8;
 float foam=max(lap,edge)*step(-.4,d);
-color=mix(color,vec3(.8,.88,.86),foam*(.7+.3*vnoise(p*1.7+time*.3)));
-color*=mix(1.,.3,night);
+color=mix(color,vec3(.8,.88,.86),foam*(.7+.3*vnoise(p*1.7+time*.3))*mix(1.,.32,night));
 // sun: a broad sheen and sharp glitter where the small waves catch it
 vec3 r=reflect(-sun,n);float sd=max(dot(r,v),0.);
 color+=shade*vec3(1.,.9,.7)*(pow(sd,300.)*1.3+pow(sd,24.)*.07)*(1.-night*.9)*(1.-gloom*.8)*(.6+.4*calm);
