@@ -60,20 +60,63 @@ export function createWorld({
   const camera = new T.PerspectiveCamera(44, 1, 0.5, 6000);
   // Sky dome: zenith colour fading to the haze on the horizon, a warm glow round the
   // sun. It travels with the camera, so the horizon never comes closer.
+  // Er hangen ook wolken in: een laag op 900 m waar de kijkrichting doorheen prikt, met
+  // ruis die met de wind meeschuift. Het weer bepaalt hoe dicht het dek is (cover), dus
+  // je ziet een bui aankomen. 's Nachts komen de sterren en de maan erbij; overdag staat
+  // er een echte zonneschijf, die door de gloed in post.mjs gaat stralen.
   const skyMat = new T.ShaderMaterial({
     uniforms: {
       top: { value: new T.Color('#63b4e8') },
       low: { value: new T.Color('#cfe6ea') },
       sunDir: { value: new T.Vector3(-0.6, 0.6, 0.45).normalize() },
+      sunCol: { value: new T.Color('#ffe2b0') },
       glow: { value: 1 },
+      night: { value: 0 },
+      cover: { value: 0.24 },
+      time: { value: 0 },
+      wind: { value: new T.Vector2(0.6, 0.2) },
     },
     vertexShader: `varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec3 d;uniform vec3 top;uniform vec3 low;uniform vec3 sunDir;uniform float glow;
+    fragmentShader: `varying vec3 d;uniform vec3 top;uniform vec3 low;uniform vec3 sunDir;uniform vec3 sunCol;uniform float glow;
+uniform float night;uniform float cover;uniform float time;uniform vec2 wind;
 float hs(float x){return fract(sin(x*127.1)*43758.5453);}
 float vn(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(hs(i),hs(i+1.),f);}
+float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+return mix(mix(h2(i),h2(i+vec2(1.,0.)),f.x),mix(h2(i+vec2(0.,1.)),h2(i+vec2(1.,1.)),f.x),f.y);}
+// Stapelwolken: vier lagen ruis op elkaar. Hoe verder de laag weg staat, hoe minder
+// lagen meedoen: anders gaat het bij de horizon flikkeren.
+float fbm(vec2 p,float detail){float v=0.,a=.5;
+for(int i=0;i<4;i++){if(float(i)>detail)break;v+=a*n2(p);p*=2.03;a*=.5;}return v;}
 void main(){vec3 n=normalize(d);float h=clamp(n.y,0.,1.);vec3 c=mix(low,top,pow(h,.36));
 float s=max(dot(n,sunDir),0.);
-c+=vec3(1.,.82,.55)*(pow(s,24.)*.35+pow(s,600.)*1.4)*glow;
+// de zon of de maan zelf, met haar hof eromheen
+float disc=smoothstep(.9994,.9997,s);
+c+=sunCol*(pow(s,24.)*.35+pow(s,600.)*1.1)*glow;
+c+=mix(sunCol*7.,vec3(1.,.97,.9)*2.2,night)*disc;
+// sterren: alleen 's nachts, hoog genoeg boven de horizon, en niet naast de maan
+if(night>.05){vec2 sp=floor(vec2(atan(n.z,n.x)*96.,asin(clamp(n.y,-1.,1.))*96.));
+float st=step(.9955,h2(sp))*smoothstep(.04,.3,n.y);
+c+=vec3(.9,.94,1.)*st*night*(.6+.5*sin(time*2.+h2(sp+3.)*31.))*(1.-s*s);}
+// het wolkendek: waar de blik door een laag op 900 m prikt
+if(n.y>.006){
+ // waar de blik het dek doorboort, in wereldmaat: zo schuiven de wolken bij het varen
+ float t=max(0.,620.-cameraPosition.y)/n.y;
+ vec2 cp=(cameraPosition.xz+n.xz*t)*.0013+wind*time*.004;
+ float far=clamp(1.-(t-620.)*.00005,0.,1.);              // ver weg: minder fijn werk
+ float dn=fbm(cp,1.+far*2.4);
+ float edge=mix(.72,.18,cover);                            // het dek sluit bij slecht weer
+ float dens=smoothstep(edge,edge+.24,dn)*smoothstep(.006,.055,n.y);
+ if(dens>.001){
+  // zelfschaduw: iets opschuiven naar de zon en kijken of het daar dunner is
+  float lit=clamp((dn-fbm(cp+sunDir.xz*.055,1.+far*2.4))*3.4+.5,0.,1.);
+  vec3 bright=mix(vec3(1.,.99,.97),sunCol*1.25,.35*(1.-night));
+  vec3 shade=mix(mix(low,top,.5)*.78,vec3(.16,.2,.31),night);
+  vec3 cloud=mix(shade,bright,lit)*mix(1.,.2,night);
+  cloud+=sunCol*pow(s,9.)*(1.-lit)*.55*glow;              // zilveren rand tegen de zon in
+  c=mix(c,cloud,dens*mix(.95,.7,night));
+ }
+}
 // The far shore: a hazy line of trees, roofs and the odd tower all round the horizon.
 float a=atan(n.z,n.x)*40.,y=n.y*100.;float trees=.35+vn(a*1.7)*.5+vn(a*9.)*.22;
 float town=step(.62,vn(a*.23+7.))*step(.45,hs(floor(a*6.)))*(.5+hs(floor(a*6.)+.5)*1.3);
@@ -541,6 +584,8 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
     skyMat.uniforms.top.value.copy(skyCol);
     skyMat.uniforms.low.value.copy(scene.fog.color);
     skyMat.uniforms.glow.value = (1 - look.night) * (1 - gloom);
+    skyMat.uniforms.night.value = look.night;
+    skyMat.uniforms.sunCol.value.set(look.sunColor);
     sun.color.set(look.sunColor);
     sun.intensity = look.sun * (1 - gloom * 0.6);
     waterMat.uniforms.gloom.value = gloom;
@@ -576,6 +621,11 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
       wx = world.events.wx;
     lastTime = time;
     gloom += ((GLOOM[wx.kind] || 0) - gloom) * Math.min(1, dt * 0.25);
+    // Het wolkendek volgt het weer: helder een paar stapelwolken, buien een gesloten dek.
+    skyMat.uniforms.cover.value = waterMat.uniforms.cover.value = 0.36 + gloom * 0.6;
+    skyMat.uniforms.time.value = time;
+    skyMat.uniforms.wind.value.set(0.5 + wx.wind.x * 2.2, 0.2 + wx.wind.z * 2.2);
+    waterMat.uniforms.cloudWind.value.copy(skyMat.uniforms.wind.value);
     updateRain(wx, dt);
     // Smoke and steam lean with the wind, a light breeze when it is calm.
     landmarks.update(time, { x: 0.3 + wx.wind.x * 1.6, z: 0.1 + wx.wind.z * 1.6 });

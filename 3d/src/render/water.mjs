@@ -306,6 +306,9 @@ export function createWater(mesh, map, quality = { light: false }, renderer = nu
     mirror: { value: null },
     mirrorOn: { value: 0 },
     mirrorMatrix: { value: new T.Matrix4() },
+    // Het wolkendek uit render/world.mjs, om zijn schaduw over de rivier te laten drijven.
+    cover: { value: 0.36 },
+    cloudWind: { value: new T.Vector2(0.5, 0.2) },
   };
   // The scene's lights, so the water can take the sun's shadow map (ships, cranes and
   // bridges throw their shadow on the water too).
@@ -332,9 +335,13 @@ vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;mp=mirrorMatrix*w;}`,
 varying vec3 wp;varying vec4 mp;uniform float time;uniform vec3 sun;uniform float night;uniform float gloom;uniform float rain;uniform vec3 fogCol;uniform vec3 skyTop;
 uniform sampler2D shore;uniform vec2 shoreMin;uniform vec2 shoreSize;uniform float fogDensity;
 uniform sampler2D waves;uniform sampler2D mirror;uniform float mirrorOn;
+uniform float cover;uniform vec2 cloudWind;
 float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+// Dezelfde stapelwolken als in de hemelkoepel (render/world.mjs), zodat de schaduw op
+// het water echt onder de wolk ligt die je boven je ziet.
+float cloudFbm(vec2 p){float v=0.,a=.5;for(int i=0;i<3;i++){v+=a*vnoise(p);p*=2.03;a*=.5;}return v;}
 void main(){vec2 p=wp.xz;float dist=distance(cameraPosition,wp);
 vec2 uv=(p-shoreMin)/shoreSize;float d=${REACH}.;
 if(uv.x>0.&&uv.x<1.&&uv.y>0.&&uv.y<1.)d=texture2D(shore,uv).r*${REACH + UNDER}.-${UNDER}.;
@@ -345,7 +352,7 @@ vec3 n1=texture2D(waves,p/38.+vec2(time*.021,time*.013)).rgb*2.-1.;
 vec3 n2=texture2D(waves,p/17.+vec2(-time*.017,time*.027)).rgb*2.-1.;
 float sw=p.x*.07-p.y*.05+time*.5;
 vec3 n=vec3(n1.x+n2.x*.7+cos(sw)*.08,0.,n1.z+n2.z*.7+sin(sw)*.05);
-float fade=1./(1.+dist*.0035);
+float fade=1./(1.+dist*.0024);
 n=normalize(vec3(n.x*calm*fade*.65,1.,n.z*calm*fade*.65));
 vec3 v=normalize(cameraPosition-wp);float cosv=max(dot(n,v),0.);
 float fres=.04+.96*pow(1.-cosv,5.);
@@ -361,6 +368,10 @@ if(mirrorOn>.5){vec2 m=mp.xy/mp.w+n.xz*.06;vec4 h=texture2D(mirror,clamp(m,.001,
 vec3 color=mix(body,refl,clamp(fres*1.25+mix(.06,.13,night),0.,1.));
 // in the shadow of a hull, a crane or a bridge: darker, and no sun on the waves
 float shade=getShadowMask();color*=mix(.62,1.,shade);
+// en de schaduw van een wolk: waar de zonnestraal het dek op 620 m doorboort
+float cedge=mix(.72,.18,cover);
+float cl=smoothstep(cedge,cedge+.24,cloudFbm((p+sun.xz/max(sun.y,.25)*620.)*.0013+cloudWind*time*.004));
+shade*=1.-cl*.75;color*=1.-cl*.26*(1.-night)*(1.-gloom*.55);
 // the quay: a dark foot under the wall, then foam washing against it
 color*=mix(.6,1.,smoothstep(.0,7.,d));
 float wob=sin(p.x*.37+time*.9)*sin(p.y*.33-time*.7);
@@ -381,7 +392,11 @@ if(rain>.02 && dist<130.){
   float ring=1.-smoothstep(.012,.036,abs(radius-life*.39));
   color+=vec3(.11,.18,.2)*ring*(1.-life)*(1.-smoothstep(26.,130.,dist))*rain*mix(.7,.19,night);
 }
-color+=shade*vec3(1.,.9,.7)*(pow(sd,300.)*1.3+pow(sd,24.)*.07)*(1.-night*.9)*(1.-gloom*.8)*(.6+.4*calm);
+// Het zonnepad: een brede glans met daarin losse schitteringen waar een golfje de zon
+// precies terugkaatst. De waarden gaan ruim boven wit, zodat de gloed (render/post.mjs)
+// er een zacht schijnsel omheen legt.
+float sparkle=smoothstep(.55,1.,vnoise(p*2.3+vec2(time*.35,-time*.27))*.6+vnoise(p*7.1-time*.5)*.6);
+color+=shade*vec3(1.,.92,.74)*(pow(sd,300.)*(1.4+sparkle*4.2)+pow(sd,24.)*.09)*(1.-night*.9)*(1.-gloom*.8)*(.6+.4*calm);
 float fog=1.-exp(-dist*dist*fogDensity*fogDensity);color=mix(color,fogCol,fog);gl_FragColor=vec4(color,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>

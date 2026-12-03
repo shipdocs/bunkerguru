@@ -66,9 +66,23 @@ Nederlands is de taal van de code, zoals in 2D. Engels (knop **English** op het 
 
 Havenmenu → **Geluid · volume per kanaal**: totaal, motor en effecten, muziek en marifoon, bewaard per browser; muziek aan/uit met de knop of P.
 
-## Miniatuurbeeld (tilt-shift)
+## Beeldafwerking (`src/render/post.mjs`)
 
-In de uitgebreide beeldstand wordt het beeld als miniatuur getoond: scherp in een band over je schip, naar boven en beneden steeds waziger, met iets meer kleur (`src/render/tilt-shift.mjs`). Het is één extra schermvullende stap; het bespaart op zichzelf geen tekenwerk. In de zuinige stand (telefoons) en in het stuurhuis staat het uit.
+In de uitgebreide beeldstand gaat de scène niet rechtstreeks naar het scherm maar eerst in een HDR-doek, en daarna door één keten:
+
+1. **Gloed.** Alles wat helderder is dan wit — de zon, de glitter op het water, lantaarns, verlichte ramen, de navigatielichten — wordt eruit gezeefd en in drie steeds grovere stappen uitgesmeerd. Dat kan omdat three.js tone mapping overslaat zodra er naar een doek getekend wordt: de scène staat daar nog lineair en onbegrensd, dus de drempel klopt echt. 's Nachts gloeit het eerder (drempel 0,52 in plaats van 1,05) en sterker.
+2. **Miniatuurband (tilt-shift).** Scherp in een band over je schip, naar boven en beneden steeds waziger. In het stuurhuis staat de band uit, de rest van de keten niet.
+3. **Kleur.** Iets meer kracht en verzadiging, koele schaduwen, warme lichten, en een zachte donkere rand.
+
+Pas daarna gaat het beeld door ACES naar het scherm. Het kost de scène één keer tekenen in een doek plus zeven kleine stappen (half, kwart, achtste van het beeld). In de zuinige stand (telefoons) wordt er net als voorheen rechtstreeks getekend.
+
+`blurAt` en `bloomWeight` staan los van WebGL, zodat `tests/haven.test.mjs` ze nakijkt.
+
+## Lucht en wolken
+
+De hemelkoepel (`src/render/world.mjs`) is één shader: kleurverloop van de horizon naar het zenit, de zon of de maan als schijf met haar hof, 's nachts sterren, en de vage verre oever rondom. Daar hangt een wolkendek op 620 m in: de kijkrichting prikt door dat vlak heen en leest er stapelruis af die met de wind meeschuift. Omdat het doorboorpunt in wereldmaat wordt gerekend (camerapositie erbij), schuiven de wolken netjes voorbij als je vaart.
+
+Het weer bepaalt hoe dicht het dek is — helder een paar stapelwolken, buien een gesloten dek — dus je ziet een bui aankomen. Het water leest dezelfde ruis, maar dan waar de zonnestraal het dek doorboort: de schaduw drijft onder de wolk die je boven je ziet.
 
 ## Ranglijst per haven
 

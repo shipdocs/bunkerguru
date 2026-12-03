@@ -1,6 +1,6 @@
 import { nextWarp, tempoLabel, warpBrake, DEFAULT_TEMPO, WARP_CLOSE } from '../game/time-scale.mjs';
 import { nextInertia, nextCurrent, inertiaLabel, currentLabel } from '../game/feel-settings.mjs';
-import { createTiltShift } from '../render/tilt-shift.mjs';
+import { createPostFx } from '../render/post.mjs';
 import { createSimulationClock, MAX_FRAME_SECONDS } from './simulation-clock.mjs';
 import { graphicsProfile, GRAPHICS_MODES, GRAPHICS_LABELS } from '../render/graphics.mjs';
 import { MAP, quickJob, planTick, LOGIC, up } from '../game/harbor.mjs';
@@ -96,7 +96,7 @@ export function createGame({ createRenderer } = {}) {
     vesselProfile,
     zoomLimits,
   } = world;
-  const tiltShift = createTiltShift(renderer),
+  const post = createPostFx(renderer),
     focusPoint = camera.position.clone();
   const crew = createDeckCrew(boat, vesselProfile);
   const effects = createNavigationEffects(scene, world.primitives.mesh, vesselProfile);
@@ -900,10 +900,17 @@ export function createGame({ createRenderer } = {}) {
     // On radar the harbour is not drawn at all: only the radar picture.
     if (radarView) radar.draw(s, sim, dt, s.equipment.radar !== false);
     // Miniature look in the rich mode; plain drawing on phones and in the wheelhouse.
-    else if (tiltShift && !quality.light && cameraControl.mode !== 'bridge') {
+    else if (post && !quality.light) {
       // Keep the band on the ship: where she is on screen, bottom 0 … top 1.
+      // In het stuurhuis blijft het beeld overal scherp; de gloed en de kleurafwerking
+      // horen daar wel bij.
       focusPoint.set(s.x, 0, s.z).project(camera);
-      tiltShift.render(scene, camera, Math.min(0.8, Math.max(0.2, focusPoint.y * 0.5 + 0.5)));
+      const look = skyLook(dayClock(s));
+      post.render(scene, camera, Math.min(0.8, Math.max(0.2, focusPoint.y * 0.5 + 0.5)), {
+        tilt: cameraControl.mode === 'bridge' ? 0 : 1,
+        night: look.night,
+        exposure: look.exposure,
+      });
     } else renderer.render(scene, camera);
   }
   scenery.update(s.clock, camera, quality, true);
