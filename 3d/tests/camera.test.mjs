@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Group, PerspectiveCamera, Vector3 } from '../vendor/three.js';
+import { createCameraController } from '../src/render/camera-controller.mjs';
 import { bridgeLabelScale } from '../src/render/primitives.mjs';
 import {
   nextCamera,
-  followYaw,
-  followFraming,
+  followElevation,
   cameraPose,
   bridgeEye,
   bridgeDir,
@@ -12,41 +13,64 @@ import {
 test('follow camera stays astern and aims forward at all headings', () => {
   for (const h of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 5.9]) {
     const s = { x: 35, z: 80, h, u: 4 },
-      p = cameraPose(s, 'follow', -h, 0.65, 160),
+      p = cameraPose(s, 'follow', 1.8, 0.65, 160),
       f = { x: Math.sin(h), z: -Math.cos(h) };
     assert((p.position.x - s.x) * f.x + (p.position.z - s.z) * f.z < 0);
     assert((p.focus.x - s.x) * f.x + (p.focus.z - s.z) * f.z > 0);
+    assert(Math.abs((p.position.x - s.x) * -f.z + (p.position.z - s.z) * f.x) < 1e-10);
     assert(p.position.y > 40);
   }
 });
-test('follow framing shows the hull from the water side at either quay', () => {
-  for (const h of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
-    const ship = { x: 30, z: 50, h, u: 0 };
-    const open = followFraming(ship, null);
-    for (const side of [-1, 1]) {
-      const quay = {
-        x: ship.x + Math.cos(h) * 12 * side,
-        z: ship.z + Math.sin(h) * 12 * side,
-        d: 12,
-      };
-      const framing = followFraming(ship, quay);
-      const { position } = cameraPose(ship, 'follow', -h, 0.65, 160, framing);
-      const offset = (position.x - ship.x) * Math.cos(h) + (position.z - ship.z) * Math.sin(h);
-      assert(Math.sign(offset) === -side);
-      assert(framing.elevation > open.elevation);
-    }
+test('follow framing rises near the quay', () => {
+  assert(followElevation({ d: 12 }) > followElevation(null));
+  assert.equal(followElevation({ d: 150 }), followElevation(null));
+});
+test('follow controller stays on the centreline through turns and after other views', (t) => {
+  const oldDocument = globalThis.document;
+  globalThis.document = {};
+  t.after(() => {
+    if (oldDocument) globalThis.document = oldDocument;
+    else delete globalThis.document;
+  });
+  const button = { setAttribute() {} };
+  const canvas = { setPointerCapture() {} };
+  const $ = (id) => (id === 'cam' ? button : id === 'world' ? canvas : {});
+  const camera = new PerspectiveCamera(44, 1, 0.5, 6000);
+  const ship = { x: 35, z: 80, h: 0, u: 3, v: 0 };
+  const controller = createCameraController({
+    $,
+    camera,
+    zoomLimits: { initial: 300, min: 160, max: 1400 },
+    state: ship,
+    toast() {},
+    boat: new Group(),
+  });
+  function checkAlignment() {
+    const rightX = Math.cos(ship.h),
+      rightZ = Math.sin(ship.h);
+    assert(
+      Math.abs((camera.position.x - ship.x) * rightX + (camera.position.z - ship.z) * rightZ) <
+        1e-10,
+    );
+    const aim = camera.getWorldDirection(new Vector3());
+    assert(Math.abs(aim.x * rightX + aim.z * rightZ) < 1e-10);
   }
-});
-test('heading wrap takes shortest turn, not a full orbit', () => {
-  const y = followYaw(Math.PI - 0.01, Math.PI - 0.01, 1 / 60);
-  assert(Math.abs(y - (Math.PI - 0.01)) < 0.01);
-});
-test('smoothing is independent of frame rate', () => {
-  let a = 0,
-    b = 0;
-  for (let i = 0; i < 60; i++) a = followYaw(a, 1, 1 / 60);
-  for (let i = 0; i < 30; i++) b = followYaw(b, 1, 1 / 30);
-  assert(Math.abs(a - b) < 1e-12);
+  for (const h of [0.2, 1.6, 3.13, -3.13, -2]) {
+    Object.assign(ship, { h, x: ship.x + 2, z: ship.z - 1 });
+    controller.update(ship, 1 / 60);
+    checkAlignment();
+  }
+  canvas.onpointerdown({ clientX: 0, clientY: 0, pointerId: 1 });
+  canvas.onpointermove({ clientX: 150, clientY: 20 });
+  assert.equal(controller.mode, 'free');
+  controller.update(ship, 1);
+  button.onclick(); // top
+  button.onclick(); // bridge
+  controller.update(ship, 1 / 60);
+  button.onclick(); // follow
+  controller.update(ship, 1 / 60);
+  assert.equal(controller.mode, 'follow');
+  checkAlignment();
 });
 test('camera modes cycle and top/free do not look ahead', () => {
   assert.equal(nextCamera('follow'), 'free');

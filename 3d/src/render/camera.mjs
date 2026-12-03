@@ -40,26 +40,14 @@ export function autoZoomFactor(speed) {
 export function nextCamera(mode) {
   return CAMERA_MODES[(CAMERA_MODES.indexOf(mode) + 1) % CAMERA_MODES.length];
 }
-export function followYaw(yaw, heading, dt) {
-  const delta = Math.atan2(Math.sin(-heading - yaw), Math.cos(-heading - yaw));
-  return yaw + delta * (1 - Math.exp(-dt * 3));
-}
-// A little lateral offset gives the hull a readable silhouette. Close to a quay,
-// keep the camera on the water side and raise it to show the gap at the berth.
-export function followFraming(ship, quay) {
+// Raise the chase camera near a quay so the gap remains visible.
+export function followElevation(quay) {
   const close = Math.max(0, 1 - (quay?.d ?? 100) / 100);
-  const shoreSide = quay
-    ? (quay.x - ship.x) * Math.cos(ship.h) + (quay.z - ship.z) * Math.sin(ship.h)
-    : 0;
-  const waterSide = Math.abs(shoreSide) > 3 ? -Math.sign(shoreSide) : 1;
-  return {
-    angle: 0.21 * (1 - close) + waterSide * 0.38 * close,
-    elevation: 0.31 + 0.23 * close,
-  };
+  return 0.31 + 0.23 * close;
 }
-export function cameraPose(ship, mode, yaw, elevation, distance, follow = null) {
-  const el = mode === 'top' ? 1.53 : mode === 'follow' ? (follow?.elevation ?? 0.48) : elevation;
-  const azimuth = yaw + (mode === 'follow' ? (follow?.angle ?? 0) : 0);
+export function cameraPose(ship, mode, yaw, elevation, distance) {
+  const el = mode === 'top' ? 1.53 : elevation;
+  const azimuth = mode === 'follow' ? -ship.h : yaw;
   const length = profileOf(ship).length;
   const look =
     mode === 'follow' ? length * 0.42 + Math.min(length * 0.25, Math.abs(ship.u) * 3) : 0;

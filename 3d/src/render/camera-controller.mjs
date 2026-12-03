@@ -5,8 +5,7 @@ import { nearestQuay } from '../maps/index.mjs';
 import { labelView } from './primitives.mjs';
 import {
   cameraPose,
-  followYaw,
-  followFraming,
+  followElevation,
   nextCamera,
   CAMERA_LABELS,
   BRIDGE_LOOKS,
@@ -26,9 +25,10 @@ export function createCameraController({ $, camera, zoomLimits, state: s, toast,
   // on top of it (drag), and binoculars (wheel = field of view).
   const bridge = { look: 0, yaw: 0, pitch: -0.04, fov: 55, eye: null };
   const focus = new T.Vector3(s.x, 0, s.z);
-  let frameTarget = followFraming(s, nearestQuay(s.x, s.z)),
+  let elevationTarget = followElevation(nearestQuay(s.x, s.z)),
+    chaseElevation = elevationTarget,
+    chaseDistance = distance,
     quayTimer = 0;
-  const framing = { ...frameTarget };
   function cameraLabel() {
     const label = cameraMode === 'bridge' ? BRIDGE_LOOKS[bridge.look] : CAMERA_LABELS[cameraMode];
     $('cam').innerHTML = '◈ <span>' + label + '</span>';
@@ -53,8 +53,7 @@ export function createCameraController({ $, camera, zoomLimits, state: s, toast,
       camera.updateProjectionMatrix();
     }
     if (was === 'follow' && mode === 'free') {
-      yaw += framing.angle;
-      elevation = framing.elevation;
+      elevation = chaseElevation;
     }
     cameraLabel();
   }
@@ -121,9 +120,9 @@ export function createCameraController({ $, camera, zoomLimits, state: s, toast,
     e.preventDefault();
     zoom(Math.exp(e.deltaY * 0.001));
   };
-  const initialPose = cameraPose(s, cameraMode, yaw, elevation, distance, framing);
+  const initialPose = cameraPose(s, cameraMode, yaw, chaseElevation, distance);
   camera.position.set(initialPose.position.x, initialPose.position.y, initialPose.position.z);
-  focus.set(initialPose.focus.x, 0, initialPose.focus.z);
+  focus.set(initialPose.focus.x, initialPose.focus.y, initialPose.focus.z);
   camera.lookAt(focus);
 
   const eyeW = new T.Vector3(),
@@ -163,27 +162,27 @@ export function createCameraController({ $, camera, zoomLimits, state: s, toast,
     update(s, dt) {
       if (cameraMode === 'bridge' && boat) return updateBridge(s, dt);
       if (cameraMode === 'follow') {
-        yaw = followYaw(yaw, s.h, dt);
+        yaw = -s.h;
         quayTimer -= dt;
         if (quayTimer <= 0) {
-          frameTarget = followFraming(s, nearestQuay(s.x, s.z));
+          elevationTarget = followElevation(nearestQuay(s.x, s.z));
           quayTimer = 0.25;
         }
-        const blend = 1 - Math.exp(-dt * 1.5);
-        framing.angle += (frameTarget.angle - framing.angle) * blend;
-        framing.elevation += (frameTarget.elevation - framing.elevation) * blend;
+        chaseElevation += (elevationTarget - chaseElevation) * (1 - Math.exp(-dt * 1.5));
+        const want = s.autoZoom !== false ? autoZoomFactor(Math.hypot(s.u, s.v)) : 1;
+        zoomFactor += (want - zoomFactor) * (1 - Math.exp(-dt * 0.6));
+        const target = clamp(distance * zoomFactor, zoomLimits.min, zoomLimits.max);
+        chaseDistance += (target - chaseDistance) * (1 - Math.exp(-dt * 5));
+
+        // Smooth height and distance in the ship's frame. Lerping the camera and
+        // aim in world space would drag them sideways during a turn.
+        const pose = cameraPose(s, cameraMode, yaw, chaseElevation, chaseDistance);
+        camera.position.set(pose.position.x, pose.position.y, pose.position.z);
+        focus.set(pose.focus.x, pose.focus.y, pose.focus.z);
+        camera.lookAt(focus);
+        return;
       }
-      // Auto-zoom (setting, on by default) in the follow camera only; it eases over a
-      // few seconds so a burst of speed does not make the view pump.
-      const want =
-        cameraMode === 'follow' && s.autoZoom !== false ? autoZoomFactor(Math.hypot(s.u, s.v)) : 1;
-      zoomFactor += (want - zoomFactor) * (1 - Math.exp(-dt * 0.6));
-      // Free and top views keep the distance you chose (the camera position eases over).
-      const d =
-        cameraMode === 'follow'
-          ? clamp(distance * zoomFactor, zoomLimits.min, zoomLimits.max)
-          : distance;
-      const pose = cameraPose(s, cameraMode, yaw, elevation, d, framing);
+      const pose = cameraPose(s, cameraMode, yaw, elevation, distance);
       focus.lerp(new T.Vector3(pose.focus.x, pose.focus.y, pose.focus.z), 1 - Math.exp(-dt * 4));
       const desired = new T.Vector3(pose.position.x, pose.position.y, pose.position.z);
       camera.position.lerp(desired, 1 - Math.exp(-dt * 5));
