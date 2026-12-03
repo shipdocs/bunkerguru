@@ -24,6 +24,7 @@ import { clockStr, dayClock, berthOf, terminalOf } from '../game/harbor.mjs';
 import { addToHall, saveShift } from './storage.mjs';
 import { fastTravel, planFastTravel } from '../game/fast-travel.mjs';
 import { createWorld } from '../render/world.mjs';
+import { createDeckCrew } from '../render/deck-crew.mjs';
 import { createNavigationEffects } from '../render/navigation-effects.mjs';
 import { createCameraController } from '../render/camera-controller.mjs';
 import { bindVesselEquipment } from '../ui/vessel-equipment.mjs';
@@ -97,6 +98,7 @@ export function createGame({ createRenderer } = {}) {
   } = world;
   const tiltShift = createTiltShift(renderer),
     focusPoint = camera.position.clone();
+  const crew = createDeckCrew(boat, vesselProfile);
   const effects = createNavigationEffects(scene, world.primitives.mesh, vesselProfile);
   // "JOUW SCHIP" over the boat for the first seconds, as in the 2D game.
   const ownLabel = world.primitives.textSprite(
@@ -855,8 +857,10 @@ export function createGame({ createRenderer } = {}) {
       s.equipment.boomSide = 0;
       s.equipment.boomRaised = false;
     }
+    const customer = s.job && berthOf(s);
+    crew.update(s, playing ? dt : 0, customer);
     boat.userData.tanker.update(playing ? dt : 0, {
-      ...boomSettings(s, s.job && berthOf(s), up(s, 'pomp')),
+      ...boomSettings(s, customer, up(s, 'pomp')),
       moored: !!s.moored,
     });
     sound.update(s, playing, keys);
