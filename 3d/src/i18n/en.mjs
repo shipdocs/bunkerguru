@@ -15,6 +15,12 @@ export const RULES = [
 // the harbour office, but also part of names such as Haven Maassluis.
 export const EXACT = { Haven: 'Harbour' };
 export const PHRASES = [
+  ['Spel gepauzeerd', 'Game paused'],
+  [
+    'Je bent naar een ander tabblad of venster gewisseld.',
+    'You switched to another tab or window.',
+  ],
+  ['Verder varen', 'Resume sailing'],
   // ---- start screen, help
   ['WELKOM AAN BOORD · BUNKERGURU 3D', 'WELCOME ABOARD · BUNKERGURU 3D'],
   ['Jouw haven.', 'Your harbour.'],

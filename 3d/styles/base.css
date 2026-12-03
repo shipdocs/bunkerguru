@@ -373,6 +373,51 @@ footer {
   pointer-events: none;
   max-width: 80vw;
 }
+.focus-pause {
+  position: fixed;
+  inset: 44% auto auto 50%;
+  z-index: 45;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: min(22rem, calc(100vw - 2rem));
+  padding: clamp(0.9rem, 3vw, 1.5rem);
+  border: 1px solid #d5b978;
+  border-radius: 14px;
+  background: #102b35;
+  color: #f2f5ee;
+  box-shadow: 0 12px 40px #06141cbb;
+  text-align: center;
+}
+.chartOpen .focus-pause {
+  display: none;
+}
+.focus-pause h2 {
+  margin: 0;
+  font-size: clamp(1.2rem, 3.5vw, 1.5rem);
+}
+.focus-pause p {
+  margin: 0.4rem 0 0.9rem;
+  color: #c4d6d4;
+  font-size: 0.88rem;
+}
+.focus-pause button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid #b6d2c7;
+  border-radius: 8px;
+  background: #bdd9cd;
+  color: #102b35;
+  font: inherit;
+  font-weight: 700;
+}
+.focus-pause kbd {
+  margin-inline-start: 0.4rem;
+  padding: 0.12rem 0.32rem;
+  border: 1px solid #587b76;
+  border-radius: 4px;
+  font-size: 0.8em;
+}
+
 dialog {
   border: 1px solid #829f9180;
   background: #132d36;

@@ -128,6 +128,15 @@
     </nav>
     <div id="label" class="destination"></div>
     <div id="toast" role="status" aria-live="polite"></div>
+    <aside id="focusPause" class="focus-pause" hidden>
+      <div role="status">
+        <h2>Spel gepauzeerd</h2>
+        <p>Je bent naar een ander tabblad of venster gewisseld.</p>
+      </div>
+      <button id="resumeFocus" type="button">
+        Verder varen <kbd id="resumeFocusKey">Esc</kbd>
+      </button>
+    </aside>
     <button id="radarBtn" class="radarBtn" hidden>📡 Op radar varen</button>
     <div id="radarBar" class="radarBar glass" hidden role="group" aria-label="Radar">
       <button id="radarNear" aria-label="Bereik kleiner">−</button><span id="radarRange">1 km</span

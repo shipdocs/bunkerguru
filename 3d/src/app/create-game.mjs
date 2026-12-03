@@ -114,6 +114,7 @@ export function createGame({ createRenderer } = {}) {
   ownLabel.visible = false;
   let ownLabelT = 0;
   let paused = false,
+    focusPaused = false,
     started = false,
     time = 0,
     last = performance.now(),
@@ -312,6 +313,7 @@ export function createGame({ createRenderer } = {}) {
     if ($('chartPanel').classList.contains?.('expanded')) return setChartBig(false);
     paused = !paused;
     $('pause').textContent = paused ? '▶' : 'Ⅱ';
+    syncFocusPause();
     toast(paused ? 'Gepauzeerd' : 'Goede vaart');
   };
   $('help').onclick = () => {
@@ -612,21 +614,25 @@ export function createGame({ createRenderer } = {}) {
     helm.release();
     cameraControl.release();
   }
-  window.addEventListener('blur', () => {
+  function syncFocusPause() {
+    if (!paused) focusPaused = false;
+    $('focusPause').hidden = !focusPaused;
+  }
+  $('focusPause').hidden = true;
+  $('resumeFocusKey').hidden = touch;
+  $('resumeFocus').onclick = () => $('pause').click();
+  function pauseForFocusLoss() {
     release();
-    if (started) {
-      paused = true;
+    if (started && !paused) {
+      focusPaused = paused = true;
       $('pause').textContent = '▶';
+      syncFocusPause();
     }
     save();
-  });
+  }
+  window.addEventListener('blur', pauseForFocusLoss);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) {
-      release();
-      paused = true;
-      $('pause').textContent = '▶';
-      save();
-    }
+    if (document.hidden) pauseForFocusLoss();
   });
   window.addEventListener('pagehide', save);
   // Frame the ship in the open water above the bridge console: shift the projection
@@ -780,6 +786,7 @@ export function createGame({ createRenderer } = {}) {
   };
   const updateHud = createHud({ $, keys, vesselProfile, camera, chart, zones: effects.zones });
   function ui() {
+    syncFocusPause();
     equipment.render();
     const plan = s.job && !s.moored && started ? planFastTravel(s, sim) : null;
     $('fastBtn').hidden = !plan?.ok;

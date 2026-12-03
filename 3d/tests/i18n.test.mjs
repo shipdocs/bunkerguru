@@ -65,9 +65,9 @@ test('every fixed text in index.html changes in English', async () => {
     /<script[\s\S]*?<\/script>/g,
     '',
   );
-  // Names, numbers and symbols need no translation.
+  // Names, key labels, numbers and symbols need no translation.
   const same =
-    /^(BUNKERGURU|Bunkerguru 3D|AMSTERDAM WESTPOORT|STOP|Tanks|Fenders|Camera|English|· shipdocs\/bunkerguru|[^A-Za-z]*)$/;
+    /^(BUNKERGURU|Bunkerguru 3D|AMSTERDAM WESTPOORT|STOP|Tanks|Fenders|Camera|English|Esc|· shipdocs\/bunkerguru|[^A-Za-z]*)$/;
   const left = [];
   for (const m of html.matchAll(/>([^<>]+)</g)) {
     const t = m[1]
