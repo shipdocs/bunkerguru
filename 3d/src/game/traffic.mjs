@@ -110,25 +110,48 @@ function pathBarges(list) {
   }
   return [...list, ...out];
 }
+const ESCORTS = {
+  europoort: { lead: 'MT HAAST', name: 'SLB BOTLEK' },
+  amsterdam: { lead: 'MS IJMOND', name: 'SLB IJMOND' },
+};
+
 export function createTraffic() {
-  if (MAP.real)
-    return pathBarges(MAP.traffic).map((t) => {
+  let traffic;
+  if (MAP.real) {
+    traffic = pathBarges(MAP.traffic).map((t) => {
       const o = { ...t, axis: t.shuttle ? 'z' : 'x', k: 1, blockT: 0, speed: Math.abs(t.v) };
       placeOnPath(o);
       o.h = o.ph;
       return o;
     });
-  const list =
-    MAP.id === 'training'
-      ? MAP.traffic
-      : withBarges(MAP.traffic, MAP.halfWidth, BARGE_ONLY[MAP.id] || 0);
-  return list.map((t) => ({
-    ...t,
-    h: headingOf(t, Math.sign(t.v)),
-    speed: Math.abs(t.v),
-    k: 1,
-    blockT: 0,
-  }));
+  } else {
+    const list =
+      MAP.id === 'training'
+        ? MAP.traffic
+        : withBarges(MAP.traffic, MAP.halfWidth, BARGE_ONLY[MAP.id] || 0);
+    traffic = list.map((t) => ({
+      ...t,
+      h: headingOf(t, Math.sign(t.v)),
+      speed: Math.abs(t.v),
+      k: 1,
+      blockT: 0,
+    }));
+    const escort = ESCORTS[MAP.id];
+    const lead = escort && traffic.find((t) => t.name === escort.lead);
+    if (lead)
+      traffic.push({
+        id: traffic.length,
+        name: escort.name,
+        color: '#b44132',
+        axis: lead.axis,
+        v: lead.v,
+        length: 32,
+        beam: 9.5,
+        escort: lead.name,
+      });
+  }
+  placeEscorts(traffic);
+  return traffic;
 }
 function headingOf(t, dir) {
   return t.axis === 'z' ? (dir > 0 ? Math.PI : 0) : dir > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -208,7 +231,12 @@ export function updateTraffic(traffic, dt, boats = []) {
     t.h = turnTo(t.h, headingOf(t, Math.sign(t.v)), dt * 0.35);
     t.speed = Math.abs(t.v * t.k);
   }
-  // A tug keeps station close astern of the ship it assists, on her heading, at her speed.
+  placeEscorts(traffic);
+  return traffic;
+}
+
+// A tug keeps station astern, on her ship's heading and at her ship's speed.
+function placeEscorts(traffic) {
   for (const t of traffic) {
     if (!t.escort) continue;
     const lead = traffic.find((o) => o.name === t.escort);
@@ -220,15 +248,13 @@ export function updateTraffic(traffic, dt, boats = []) {
     t.z = lead.z - fz * back;
     t.h = lead.h;
     t.ph = lead.ph ?? lead.h;
-    t.vx = lead.vx ?? 0;
-    t.vz = lead.vz ?? 0;
+    ({ x: t.vx, z: t.vz } = trafficVelocity(lead));
     t.speed = lead.speed;
   }
-  return traffic;
 }
 // Velocity along its heading for collision response.
 export const trafficVelocity = (t) =>
-  t.path
+  t.path || t.escort
     ? { x: t.vx, z: t.vz }
     : {
         x: t.axis === 'z' ? 0 : t.v * t.k,

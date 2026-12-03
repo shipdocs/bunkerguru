@@ -21,7 +21,7 @@ export const landWalls = [
   ...land,
 ];
 // Moored seagoing ships on the map (for the boats that sail there)…
-const shipWallsM = customers.map((b) => ({
+const shipWallsM = [...customers, ...liners].map((b) => ({
   ship: true,
   x0: b.shipMX - (b.alongX ? b.length / 2 : b.beam / 2),
   x1: b.shipMX + (b.alongX ? b.length / 2 : b.beam / 2),

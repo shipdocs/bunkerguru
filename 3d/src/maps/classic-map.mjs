@@ -345,6 +345,24 @@ export function buildClassic(def) {
   const lanes = def.lanes
     ? { down: M(def.lanes.down * K), up: M(def.lanes.up * K), mouth: M(def.lanes.mouth * K) }
     : null;
+  // Furie lies on the east wall of Maassluis, across from the active bunker berth.
+  const liners = [];
+  if (def.id === 'europoort') {
+    const shipMX = X(411 * K),
+      shipMZ = Z(-390 * K),
+      pose = warp.poseForward({ x: shipMX, z: shipMZ, h: Math.PI });
+    liners.push({
+      name: 'Furie',
+      model: 'furie',
+      length: 30,
+      beam: 6,
+      shipMX,
+      shipMZ,
+      shipX: pose.x,
+      shipZ: pose.z,
+      h: pose.h,
+    });
+  }
   return {
     id: def.id,
     warp,
@@ -366,6 +384,7 @@ export function buildClassic(def) {
     terminals,
     waits,
     customers,
+    liners,
     traffic,
     gates,
     bridges,

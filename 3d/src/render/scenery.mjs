@@ -4,6 +4,7 @@ import {
   SHAPE,
   WARP,
   land,
+  waterAtM,
   quayAxis,
   shoreSegments,
   basins,
@@ -461,7 +462,17 @@ export function createHarborScenery(scene, quality = { light: false }) {
       const [rx, rz] = at(0, side * 13);
       box(L, 1.6, 0.5, C.dark, rx, dy + 2.8, rz, rot, true);
     }
-    box(L, 0.1, 0.5, C.stripe, cx, dy + 1.65, cz, rot, true);
+    // Pale lane edges and a brick-red cycle path are visible from the river.
+    for (const side of [-1, 1]) {
+      const [x, z] = at(0, side * 9.3);
+      box(L, 0.12, 0.22, '#e8e4d8', x, dy + 1.63, z, rot, true);
+    }
+    const [cycleX, cycleZ] = at(0, -10.6);
+    box(L, 0.09, 2.2, '#955e4c', cycleX, dy + 1.61, cycleZ, rot);
+    for (let u = -L / 2 + 8; u < L / 2 - 8; u += 13) {
+      const [x, z] = at(u, 0);
+      box(5.5, 0.11, 0.23, '#ece5d1', x, dy + 1.63, z, rot, true);
+    }
     for (const dir of [-1, 1]) {
       const [x, z] = at(dir * (L / 2 + 75), 0),
         tilt = Math.atan2(dy - 4, 150) * dir;
@@ -839,7 +850,11 @@ export function createHarborScenery(scene, quality = { light: false }) {
     } else if (d.type === 'crane' && (kindAt(x, z) === 'containers' || nearStacks(x, z))) {
       // Ship-to-shore gantry crane of a container terminal: the boom reaches out
       // over the ship, the back reach over the stack.
-      const yaw = d.yaw ?? 0,
+      const heading = d.yaw ?? 0;
+      const dx = Math.sin(heading) * 28;
+      const dz = -Math.cos(heading) * 28;
+      const reversed = !waterAtM(x + dx, z + dz) && waterAtM(x - dx, z - dz);
+      const yaw = heading + (reversed ? Math.PI : 0),
         fx = Math.sin(yaw),
         fz = -Math.cos(yaw),
         px = -fz,
@@ -847,36 +862,53 @@ export function createHarborScenery(scene, quality = { light: false }) {
         col = stsColors[cranes.length % stsColors.length];
       // One rigid crane, square to its quay (the boom points at the water).
       frame = WARP.identity ? null : makeFrame(x, z, Math.abs(fx) > Math.abs(fz) ? 'z' : 'x');
-      for (const back of [2, -22])
+      const at = (u, y, v) => [x + px * u + fx * v, y, z + pz * u + fz * v];
+      const part = (u, y, v, w, h, depth, color = col, detail = false) =>
+        box(w, h, depth, color, ...at(u, y, v), -yaw, detail);
+      const brace = (from, to, radius, color = col, detail = false) =>
+        beam(at(...from), at(...to), radius, color, detail);
+
+      // Rail bogies and raked portal legs leave a clear lane below the crane.
+      for (const reach of [2, -22]) {
         for (const side of [-1, 1]) {
-          box(
-            2.2,
-            46,
-            2.2,
-            col,
-            x + fx * back + px * side * 13,
-            27,
-            z + fz * back + pz * side * 13,
-          );
-          box(4, 2, 4, C.dark, x + fx * back + px * side * 13, 5, z + fz * back + pz * side * 13);
+          const foot = 13 * side;
+          brace([foot, 6, reach], [side * 10, 52, reach], 2.65);
+          part(foot, 5.2, reach, 4, 2.4, 6.4, C.dark);
+          if (!quality.light) {
+            for (const offset of [-2, 2])
+              part(foot, 4.65, reach + offset, 4.5, 1.15, 1.5, C.steel, true);
+            brace([foot, 24, reach], [side * 5, 39, reach], 1.15, col, true);
+          }
         }
-      for (const back of [2, -22])
-        box(
-          Math.abs(px) * 26 + 2,
-          2.4,
-          Math.abs(pz) * 26 + 2,
-          col,
-          x + fx * back,
-          30,
-          z + fz * back,
-        );
-      box(Math.abs(fx) * 96 + 4, 3.2, Math.abs(fz) * 96 + 4, col, x + fx * 16, 51, z + fz * 16);
-      box(6, 5, 6, C.cream, x + fx * 20, 47, z + fz * 20);
-      beam([x - fx * 10, 52, z - fz * 10], [x - fx * 4, 74, z - fz * 4], 1.1, col);
-      beam([x + fx * 2, 52, z + fz * 2], [x - fx * 4, 74, z - fz * 4], 1.1, col);
-      beam([x - fx * 4, 74, z - fz * 4], [x + fx * 62, 53, z + fz * 62], 0.35, C.dark, true);
-      beam([x - fx * 4, 74, z - fz * 4], [x - fx * 30, 53, z - fz * 30], 0.35, C.dark, true);
-      cranes.push({ ...inWorld(x + fx * 34, z + fz * 34), phase: rnd() * 6, y: 38 });
+        part(0, 29, reach, 26, 2.6, 2.7);
+        part(0, 51, reach, 22, 3.2, 2.7);
+      }
+      for (const side of [-1, 1]) {
+        part(side * 10, 47, -10, 2.5, 2.5, 26);
+        brace([side * 10, 52, -10], [0, 74, -4], 1.35);
+      }
+
+      // Twin girders, backreach machinery house and boom stays.
+      for (const side of [-1, 1]) {
+        part(side * 2.35, 51, 15, 1.65, 3.2, 98);
+        brace([0, 74, -4], [side * 2.35, 52.5, 61], 0.26, C.dark);
+        brace([0, 74, -4], [side * 2.35, 52.5, -31], 0.29, C.dark);
+      }
+      for (const reach of [-32, -20, 2, 26, 48, 63]) part(0, 51.3, reach, 6.25, 1.25, 1.3);
+      part(0, 54.9, -23, 9.4, 4.5, 14, '#d7dedb');
+      part(0, 51, -34, 8, 4.2, 4, C.steel);
+
+      // Trolley and cabin hang beneath the boom; the existing hoist carries the spreader.
+      part(0, 49.1, 34, 6.2, 1.1, 5.4, C.dark);
+      part(2.85, 46.5, 33, 2.4, 2.8, 3.2, '#ddd9c9');
+      part(4.09, 46.85, 33, 0.13, 1.55, 2.35, C.glass);
+      if (!quality.light) {
+        part(-4.15, 52.8, 10, 1.25, 0.25, 63, C.steel, true);
+        brace([-4.65, 54, -21], [-4.65, 54, 41], 0.14, C.gold, true);
+        for (const reach of [-20, -8, 4, 16, 28, 40])
+          brace([-4.65, 52.9, reach], [-4.65, 54, reach], 0.12, C.gold, true);
+      }
+      cranes.push({ ...inWorld(x + fx * 34, z + fz * 34), phase: rnd() * 6, y: 32, yaw: -yaw });
       frame = null;
       claim(x - fx * 10, z - fz * 10, 20);
     } else if (d.type === 'crane') {
@@ -1561,6 +1593,7 @@ export function createHarborScenery(scene, quality = { light: false }) {
   const hooks = cranes.map((c) => {
     const m = new T.Mesh(hookGeometry, material);
     m.name = 'crane-sling';
+    m.rotation.y = c.yaw ?? 0;
     root.add(m);
     return { ...c, m };
   });

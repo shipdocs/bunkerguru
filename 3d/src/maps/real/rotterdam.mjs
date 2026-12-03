@@ -401,6 +401,9 @@ export default {
     },
     { kind: 'derotterdam', name: 'De Rotterdam', x: 1300, z: 420, r: 55 },
     { kind: 'hotelny', name: 'Hotel New York', x: 1090, z: 500, r: 26 },
+    // Opposite sides of the Rijnhaven: Wilhelminapier and the Katendrecht quay.
+    { kind: 'cruiseterminal', name: 'Cruise Terminal Rotterdam', x: 1190, z: 445, r: 44, yaw: 0.9 },
+    { kind: 'fenix', name: 'Fenix', x: 1190, z: 806, r: 65, yaw: 0.08 },
     {
       kind: 'highrise',
       name: 'Maastoren',

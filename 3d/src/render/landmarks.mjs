@@ -117,7 +117,7 @@ export const LANDMARKS = {
     { kind: 'plant', name: 'Hemwegcentrale', s: 2900, n: 800, r: 70 },
     { kind: 'refinery', name: '', s: 2450, n: 700, r: 95 },
     { kind: 'silo', name: 'Graansilo', s: 3900, n: 300, r: 45 },
-    { kind: 'hammercrane', name: 'NDSM-werf', s: 4250, n: -300, r: 70 },
+    { kind: 'hammercrane', name: 'Faralda-kraan · NDSM-werf', s: 4250, n: -300, r: 70 },
     { kind: 'rem', name: 'REM-eiland', s: 4400, n: 230, r: 16 },
     { kind: 'pontsteiger', name: 'Pontsteiger', s: 4560, n: 300, r: 50 },
     { kind: 'tower', name: "A'DAM Toren", s: 4620, n: -330, r: 30 },
@@ -148,6 +148,7 @@ export const LANDMARKS = {
     { kind: 'boerentoren', name: 'Boerentoren', s: 3360, n: -660, r: 26 },
     { kind: 'slabs', name: 'Linkeroever', s: 3250, n: 520, r: 70 },
     { kind: 'mas', name: 'MAS', s: 3760, n: -330, r: 28 },
+    { kind: 'redstarline', name: 'Red Star Line Museum', s: 3440, n: -275, r: 58 },
     { kind: 'refinery', name: 'Petroleum Zuid', s: 4320, n: -700, r: 100 },
   ],
 };
@@ -177,7 +178,7 @@ export const modelsNeeded = (id = MAP.id) =>
 function seat(l) {
   const axis = l.kind === 'barrier' || l.kind === 'liftbridge' ? 'x' : quayAxis(l.x, l.z),
     j = WARP.jac(l.x, l.z),
-    yaw = axis === 'z' ? Math.atan2(j.b, j.d) : -Math.atan2(j.c, j.a),
+    yaw = l.yaw ?? (axis === 'z' ? Math.atan2(j.b, j.d) : -Math.atan2(j.c, j.a)),
     o = WARP.forward(l.x, l.z),
     cos = Math.cos(yaw),
     sin = Math.sin(yaw);
@@ -590,6 +591,13 @@ export function createLandmarks(scene, { mesh, textSprite }) {
         lightMeshes.push(lights);
       }
       if (made.size.y > 100) beacon(0, made.size.y + 1.5, 0);
+      if (l.kind === 'hotelny') {
+        k.box(42, 0.22, 6, '#a9987f', 0, 0, f * 13);
+        for (const x of [-14, -7, 0, 7, 14]) {
+          k.box(2.6, 0.7, 1.1, '#6d6c58', x, 0, f * 15);
+          k.ball(0.72, '#5a6c45', x, 1, f * 15, 0.75);
+        }
+      }
       top = made.size.y + 14;
     } else if (l.kind === 'euromast') {
       k.box(46, 9, 22, '#e7e1d2', 0, 0, 0).box(46, 2, 22, '#4f7184', 0, 3.5, 0);
@@ -625,6 +633,43 @@ export function createLandmarks(scene, { mesh, textSprite }) {
         k.cyl(4.2, 5, '#6fae9a', dx, 26, f * 9, 0.35).ball(1.6, '#6fae9a', dx, 32.5, f * 9);
       }
       top = 46;
+    } else if (l.kind === 'fenix') {
+      // Original dock warehouse with a reflective stair spiralling above the roof.
+      k.box(116, 14, 42, '#a08c75', 0, 0, 0).box(116, 0.9, 42, '#666465', 0, 14, 0);
+      for (let x = -52; x <= 52; x += 8) {
+        k.box(4.3, 5.2, 0.26, '#495761', x, 3.2, -21.1);
+        k.box(0.7, 11, 0.55, '#c0ad93', x + 3, 0.6, -21.2);
+      }
+      const helix = (i, phase) => {
+        const a = (i * Math.PI) / 10 + phase;
+        return [Math.cos(a) * (4.8 + i * 0.13), 14 + i * 0.78, Math.sin(a) * (4.8 + i * 0.13)];
+      };
+      k.cyl(2.4, 25, '#8e9ba1', 0, 13, 0);
+      for (const phase of [0, Math.PI])
+        for (let i = 0; i < 28; i++)
+          k.beam(helix(i, phase), helix(i + 1, phase), 0.92, i % 2 ? '#c8d8dd' : '#f5f4ed');
+      k.cyl(7.5, 1.5, '#d2dee1', 0, 35, 0, 1, 16);
+      top = 43;
+    } else if (l.kind === 'cruiseterminal') {
+      k.box(69, 8, 23, '#b0977d', 0, 0, 0).box(72, 0.8, 25, '#ddd8cb', 0, 8, 0);
+      k.box(60, 3.5, 23.2, '#58717e', 0, 3.4, 0);
+      k.box(71, 0.7, 5, '#e5ddd1', 0, 3.6, -12.5);
+      for (let x = -30; x <= 30; x += 6) k.box(0.55, 7.3, 0.3, '#d1c5ae', x, 0, -11.7);
+      k.box(14, 2.4, 8, '#d1c9b5', -20, 8.6, 0);
+      top = 17;
+    } else if (l.kind === 'redstarline') {
+      // Brick transit sheds and the museum's steel lookout chimney.
+      for (const x of [-27, 21]) {
+        k.box(44, 9.5, 25, '#99543e', x, 0, 0);
+        k.pyr(45, 4.5, 26, '#5b5855', x, 9.5, 0);
+        for (let u = -16; u <= 16; u += 8) {
+          k.box(4.2, 5.8, 0.22, '#d6c6ab', x + u, 1.4, f * 12.56);
+          k.box(3.55, 4.7, 0.27, '#526267', x + u, 1.9, f * 12.65);
+        }
+      }
+      k.cyl(3.2, 27, '#ab7d62', 30, 0, -4, 0.84, 14);
+      k.cyl(4.2, 3.2, '#607987', 30, 25, -4);
+      top = 35;
     } else if (l.kind === 'whitehouse') {
       k.tower(17, 38, 17, '#f4f1e6', 0, 0, 0, '#7c8f9a', 5);
       k.pyr(18, 8, 18, '#5f7482', 0, 38, 0);
@@ -798,12 +843,43 @@ export function createLandmarks(scene, { mesh, textSprite }) {
       for (let i = -3; i <= 3; i++)
         k.put(G.pyr, '#6f7f86', -20 + i * 15, 26, -f * 40, 10.6, 7, 35, Math.PI / 4);
       k.box(111, 6, 50.6, '#e6ae54', -20, 8, -f * 40);
-      k.box(10, 46, 10, '#3d4a52', 40, 0, f * 14);
-      for (let y = 6; y < 46; y += 8) k.box(10.6, 1, 10.6, '#e6ae54', 40, y, f * 14);
-      k.box(78, 6, 7, '#3d4a52', 52, 46, f * 14).box(12, 9, 10, '#e9e4d8', 28, 52, f * 14);
-      k.box(1, 22, 1, '#3d4a52', 84, 24, f * 14).box(5, 3, 5, '#e6ae54', 84, 21, f * 14);
-      beacon(40, 62, f * 14);
-      top = 74;
+      const red = '#aa473a',
+        towerX = 40,
+        towerZ = f * 14;
+      for (const side of [-1, 1]) {
+        for (const face of [-1, 1])
+          k.beam(
+            [towerX + side * 5, 0, towerZ + face * 5],
+            [towerX + side * 4, 46, towerZ + face * 4],
+            0.85,
+            red,
+          );
+        for (let y = 4; y <= 37; y += 8) {
+          k.beam(
+            [towerX - 4.6, y, towerZ + side * 4.7],
+            [towerX + 4.6, y + 8, towerZ + side * 4.7],
+            0.42,
+            red,
+          );
+          k.box(10, 0.65, 0.7, red, towerX, y, towerZ + side * 4.7);
+        }
+      }
+      k.box(72, 2, 4.5, red, 53, 46, towerZ);
+      for (let x = 21; x < 82; x += 8) {
+        k.beam([x, 47, towerZ], [x + 7, 53, towerZ], 0.45, red);
+        k.box(1, 6, 1, red, x, 47, towerZ);
+      }
+      k.box(68, 0.95, 1.3, red, 54, 53, towerZ);
+      for (const [y, dx, col] of [
+        [22, -1, '#474a50'],
+        [32, 3, '#a96f46'],
+        [42, -4, '#aab4b4'],
+      ]) {
+        k.box(10, 4.4, 7, col, towerX + dx, y, towerZ);
+        k.box(8.5, 2.5, 0.2, '#79aab4', towerX + dx, y + 0.8, towerZ + f * 3.55);
+      }
+      beacon(towerX, 56, towerZ);
+      top = 64;
     } else if (l.kind === 'rem') {
       for (const [dx, dz] of [
         [-7, -7],
@@ -1029,6 +1105,42 @@ export function createLandmarks(scene, { mesh, textSprite }) {
           m.add(lights);
           lightMeshes.push(lights);
         }
+        if (l.model === 'ssrotterdam') {
+          // Rails and the signal yard stand out against the white superstructure.
+          const k = new Kit();
+          for (const side of [-1, 1]) {
+            const z = side * 12.35;
+            k.box(143, 0.12, 0.13, '#d9dedb', -17, 13.42, z);
+            for (let x = -86; x <= 54; x += 3.2) k.box(0.13, 1.1, 0.13, '#d9dedb', x, 12.35, z);
+          }
+          k.beam([52, 48, -5.8], [52, 48, 5.8], 0.16, '#ebeee8');
+          k.beam([52, 51, 0], [52, 39, 6.2], 0.085, '#4d5e66');
+          k.beam([52, 51, 0], [52, 39, -6.2], 0.085, '#4d5e66');
+          k.mesh(grp);
+        }
+      } else if (l.model === 'furie') {
+        const k = new Kit();
+        const hull = new T.Shape();
+        hull.moveTo(-15, 0);
+        hull.lineTo(-12.2, -2.7);
+        hull.lineTo(9, -3);
+        hull.quadraticCurveTo(13.5, -2.2, 15, 0);
+        hull.quadraticCurveTo(13.5, 2.2, 9, 3);
+        hull.lineTo(-12.2, 2.7);
+        hull.closePath();
+        const hullGeo = new T.ExtrudeGeometry(hull, { depth: 2.8, bevelEnabled: false });
+        hullGeo.rotateX(-Math.PI / 2);
+        k.put(hullGeo, '#25292a', 0, -0.35, 0, 1, 1, 1, 0, 0, 0, true);
+        k.box(22, 0.14, 4.9, '#99533b', -1.5, 2.48, 0);
+        k.box(7.5, 1.8, 3.7, '#c5b794', 1, 2.55, 0);
+        k.box(3.6, 2.2, 3.6, '#efe2c4', 2.5, 4.35, 0);
+        k.box(3.45, 0.9, 3.67, '#40535a', 2.5, 5.15, 0);
+        k.cyl(0.84, 4.5, '#dbaa56', -3.1, 4.3, 0);
+        k.cyl(0.9, 0.6, '#28292a', -3.1, 8.8, 0);
+        k.beam([7, 2.6, 0], [7, 11.3, 0], 0.17, '#ab8d62');
+        k.beam([7, 9.8, -1.65], [7, 9.8, 1.65], 0.11, '#ab8d62');
+        k.mesh(grp);
+        hullGeo.dispose();
       } else {
         const k = new Kit();
         k.box(l.length, 12, l.beam, '#3a4047', 0, 0, 0);
@@ -1036,7 +1148,7 @@ export function createLandmarks(scene, { mesh, textSprite }) {
         k.mesh(grp);
       }
       root.add(grp);
-      label(l.name, l.shipX, 52, l.shipZ);
+      label(l.name, l.shipMX, l.model === 'furie' ? 13 : 52, l.shipMZ);
       return grp;
     });
   return {

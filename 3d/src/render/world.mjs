@@ -253,9 +253,18 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
     zoomLimits = cameraRange(vesselProfile);
   const boat = createBunkerTanker(vesselProfile);
   scene.add(boat);
+  const containerShips = new Set([
+    'MV EEMHAVEN',
+    'MV DEURGANCK',
+    'MV AMERIKA',
+    'MV WESTPOORT',
+    'MV TRAAG',
+  ]);
+  const cargoType = (name) =>
+    name.startsWith('MT ') ? 'product-tanker' : containerShips.has(name) ? 'container' : 'bulk';
   const customerMeshes = [];
   for (const b of customers) {
-    const m = ship(b.length, b.beam, b.color);
+    const m = ship(b.length, b.beam, b.color, false, null, { type: cargoType(b.name) });
     customerMeshes.push(m);
     m.position.set(b.shipX, 0, b.shipZ);
     m.rotation.y = renderYaw(b.h);
@@ -272,11 +281,29 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
       return m;
     });
   const trafficMeshes = sim.traffic.map((b) => {
-    const m = ship(b.length, b.beam, b.color, b.length < 80);
+    const tug = b.escort || (b.shuttle && b.length < 40) || (b.axis === 'z' && b.length < 40);
+    const inland = Boolean(b.barge);
+    const m = ship(b.length, b.beam, b.color, inland || (!tug && b.length < 80), null, {
+      type: tug ? 'tug' : inland ? 'inland-tanker' : b.length >= 80 ? cargoType(b.name) : undefined,
+    });
     textSprite(b.name, 0, 14, 0, 22, '#e8e3bd', m);
     // the ensign at the stern (bow is −z)
     flag(m, 0, b.length < 30 ? 2 : 4, b.length / 2 - 1.5, b.length < 30 ? 1.2 : 2.6);
     return m;
+  });
+  const towMaterial = new T.LineBasicMaterial({ color: '#c4aa7e' });
+  const towlines = sim.traffic.flatMap((tug, index) => {
+    if (!tug.escort) return [];
+    const lead = sim.traffic.findIndex((t) => t.name === tug.escort);
+    if (lead < 0) return [];
+    const geometry = new T.BufferGeometry();
+    const points = new T.BufferAttribute(new Float32Array(9), 3).setUsage(T.DynamicDrawUsage);
+    geometry.setAttribute('position', points);
+    const line = new T.Line(geometry, towMaterial);
+    line.name = 'escort-towline';
+    line.frustumCulled = false;
+    scene.add(line);
+    return [{ tug: index, lead, points }];
   });
   // Rivals and your own fleet: meshes per boat, made on first sight (a boat bought
   // later gets one too) and hidden when a boat leaves the list (new career).
@@ -426,9 +453,9 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
   scene.add(bridgeLights);
   // Masthead light on every vessel at night (own boat, traffic, rivals).
   const mastMat = lampMat.clone();
-  const mastLight = (parent, h = 22) => {
+  const mastLight = (parent) => {
     const sp = new T.Sprite(mastMat);
-    sp.position.set(0, h, 0);
+    sp.position.set(0, parent.userData.mastHeight ?? 11, parent.userData.mastZ ?? 0);
     sp.scale.set(7, 7, 1);
     parent.add(sp);
   };
@@ -553,6 +580,20 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
       trafficMeshes[i].position.set(b.wx ?? b.x, level, b.wz ?? b.z);
       trafficMeshes[i].rotation.y = renderYaw(b.wh ?? b.h);
       wake(b, b.wx ?? b.x, b.wz ?? b.z, b.wh ?? b.h, b.speed || 0, b.length, b.beam);
+    }
+    for (const { tug, lead, points } of towlines) {
+      const a = trafficMeshes[lead],
+        b = trafficMeshes[tug];
+      const stern = world.traffic[lead].length * 0.48,
+        bow = world.traffic[tug].length * 0.46;
+      const ax = a.position.x + Math.sin(a.rotation.y) * stern,
+        az = a.position.z + Math.cos(a.rotation.y) * stern,
+        bx = b.position.x - Math.sin(b.rotation.y) * bow,
+        bz = b.position.z - Math.cos(b.rotation.y) * bow;
+      points.setXYZ(0, ax, level + 7, az);
+      points.setXYZ(1, (ax + bx) / 2, level + 3.2, (az + bz) / 2);
+      points.setXYZ(2, bx, level + 3.5, bz);
+      points.needsUpdate = true;
     }
     for (const m of meshOf.values()) m.visible = false;
     for (const [i, r] of world.rivals.entries()) {
