@@ -2,6 +2,7 @@ import * as T from '../../vendor/three.js';
 import { createPrimitives } from './primitives.mjs';
 import { createWater } from './water.mjs';
 import { createShipFactory } from './ship-model.mjs';
+import { seaTypeOf } from './sea-vessel.mjs';
 import { createBunkerTanker } from './bunker-tanker.mjs';
 import { createHarborScenery, landColor, landStyle } from './scenery.mjs';
 import { groundTexture, GROUND_TILE } from './ground.mjs';
@@ -296,18 +297,9 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
     zoomLimits = cameraRange(vesselProfile);
   const boat = createBunkerTanker(vesselProfile);
   scene.add(boat);
-  const containerShips = new Set([
-    'MV EEMHAVEN',
-    'MV DEURGANCK',
-    'MV AMERIKA',
-    'MV WESTPOORT',
-    'MV TRAAG',
-  ]);
-  const cargoType = (name) =>
-    name.startsWith('MT ') ? 'product-tanker' : containerShips.has(name) ? 'container' : 'bulk';
   const customerMeshes = [];
   for (const b of customers) {
-    const m = ship(b.length, b.beam, b.color, false, null, { type: cargoType(b.name) });
+    const m = ship(b.length, b.beam, b.color, false, null, { name: b.name });
     customerMeshes.push(m);
     m.position.set(b.shipX, 0, b.shipZ);
     m.rotation.y = renderYaw(b.h);
@@ -317,7 +309,7 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
   const mooredMeshes = liners
     .filter((l) => !l.model)
     .map((l) => {
-      const m = ship(l.length, l.beam, l.color, l.length < 30);
+      const m = ship(l.length, l.beam, l.color, false, null, { name: l.name });
       m.position.set(l.shipX, 0, l.shipZ);
       m.rotation.y = renderYaw(l.h);
       if (l.length >= 30) flag(m, 0, 4, l.length / 2 - 1.5, 2);
@@ -325,9 +317,9 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
     });
   const trafficMeshes = sim.traffic.map((b) => {
     const tug = b.escort || (b.shuttle && b.length < 40) || (b.axis === 'z' && b.length < 40);
-    const inland = Boolean(b.barge);
-    const m = ship(b.length, b.beam, b.color, inland || (!tug && b.length < 80), null, {
-      type: tug ? 'tug' : inland ? 'inland-tanker' : b.length >= 80 ? cargoType(b.name) : undefined,
+    const m = ship(b.length, b.beam, b.color, false, null, {
+      name: b.name,
+      type: seaTypeOf({ name: b.name, length: b.length, beam: b.beam, tug, shuttle: b.shuttle }),
     });
     textSprite(b.name, 0, 14, 0, 22, '#e8e3bd', m);
     // the ensign at the stern (bow is −z)

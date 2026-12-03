@@ -114,3 +114,11 @@ Three.js r160 staat met MIT-licentie in `vendor/`.
 ## Bunkertanker
 
 De speelbare tanker is vormgegeven naar de Leonore, op de bestaande spelmaat van 110 × 11 meter. Open **Schip · radar, verlichting & bunkergiek** in het havenmenu voor de radar, drie lichtcircuits en de beweegbare bunkergiek. R schakelt de radar, L de navigatieverlichting. Zie [model, Blender-export en bediening](docs/BUNKERTANKER.md).
+
+## Zeevaart (`src/render/sea-vessel.mjs`)
+
+Elk schip dat niet van jou is komt uit één bouwer. Zes typen delen dezelfde romp: `container`, `bulk`, `tanker`, `coaster`, `ferry`, `tug`. De kaart geeft alleen lengte, breedte, naam en de rederijkleur; `seaTypeOf()` kiest daar het type uit (naam eerst: `MT …` is een tanker, een sleepnaam een sleper; daarna de maat: smaller dan 16 m is binnenvaart, kort en gedrongen is een havensleper).
+
+De romp wordt gelofd (`hull-loft.mjs`): per spant een rij punten van bakboord naar stuurboord, quads ertussen, vlakke normalen. De spantvorm is een superellipse die naar de kop en het hennegat fijner wordt; per type staan voorschip, spiegel, zeeg, uitvallende boeg en vrijboord in de tabel `HULLS`, als breukdeel van de breedte, zodat een sleper van 32 m en een containerschip van 250 m beide kloppen. De kleurbanden liggen vast in die volgorde: antifouling, boottopping, huid, berghout, dek, verschansing — `liveryOf(kleur, type)` zet er een rederijkleur op, de rest blijft gelijk. Daar bovenop komt het dekwerk per type: luikenkap met containerstapels en sjorbruggen, luikhoofden met vijf dekkranen, een loopbrug met manifold en ontluchters, een of twee passagiersdekken, een sleepwinch met stootrand.
+
+Eén schip is één tekenbeurt: `batchVessel()` voegt alles samen tot één mesh met vertexkleuren; alleen de navigatielichten blijven los. Dat kost 2300 (sleper) tot 8400 (containerschip) driehoeken; de test bewaakt 12 000 en controleert dat elk model binnen zijn eigen lengte en breedte blijft, want die maat stuurt ook de botsingen en de ligplaats.
