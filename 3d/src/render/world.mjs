@@ -3,7 +3,7 @@ import { createPrimitives } from './primitives.mjs';
 import { createWater } from './water.mjs';
 import { createShipFactory } from './ship-model.mjs';
 import { createBunkerTanker } from './bunker-tanker.mjs';
-import { createHarborScenery, landColor } from './scenery.mjs';
+import { createHarborScenery, landColor, landStyle } from './scenery.mjs';
 import { groundTexture, GROUND_TILE } from './ground.mjs';
 import { batchVessel } from './scene-batch.mjs';
 import { warpedRect, warpedSkirt, span } from './warp-geometry.mjs';
@@ -142,7 +142,7 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
       sideMats.set(col, new T.MeshStandardMaterial({ color: col, roughness: 0.76 }));
     sides.add(new T.Mesh(warpedSkirt(l, -3, 3.9), sideMats.get(col)));
     // Map-space UVs: the pattern runs on across neighbouring rectangles.
-    const top = new T.Mesh(warpedRect(l, 4, GROUND_TILE), groundMat(l.kind, col));
+    const top = new T.Mesh(warpedRect(l, 4, GROUND_TILE), groundMat(landStyle(l), col));
     top.receiveShadow = true;
     top.name = 'terrain-top';
     terrain.add(top);

@@ -2,7 +2,7 @@ import * as T from '../../vendor/three.js';
 import { MAP, SHAPE } from '../maps/index.mjs';
 // The land of a real outline (maps/shape.mjs): one sheet round the water, painted by
 // land use (port grey, city sand, parks green), with a quay wall all along the water.
-const PAINT = { p: [176, 176, 168], c: [206, 196, 172], g: [118, 172, 86] };
+const PAINT = { p: [164, 165, 157], c: [190, 181, 159], g: [121, 145, 92] };
 const MARGIN = 1600; // the land runs on beyond the chart
 function landuseTexture(light) {
   const W = MAP.halfWidth + MARGIN,
@@ -22,12 +22,18 @@ function landuseTexture(light) {
     sz = (Z1 - Z0) / cv.height;
   let seed = 7;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // Broad colour variation follows the terrain at cruising distance, with finer
+  // variation that appears when the camera drops to the quay.
+  const cross = Float32Array.from({ length: cv.width }, (_, i) => Math.sin((-W + i * sx) * 0.031));
   for (let j = 0; j < cv.height; j++)
     for (let i = 0; i < cv.width; i++) {
       const x = -W + (i + 0.5) * sx,
         z = Z0 + (j + 0.5) * sz,
         col = PAINT[MAP.landUseAt(x, z)] || PAINT.c,
-        n = (rnd() - 0.5) * 10,
+        n =
+          (rnd() - 0.5) * 7 +
+          7 * cross[i] * Math.sin(z * 0.027) +
+          4 * Math.cos(x * 0.012 + z * 0.016),
         k = (j * cv.width + i) * 4;
       img.data[k] = col[0] + n;
       img.data[k + 1] = col[1] + n;

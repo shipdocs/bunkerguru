@@ -16,8 +16,8 @@ import { LANDMARKS, landmarkClear } from './landmarks.mjs';
 import { model, modelMaterial } from './models.mjs';
 
 const C = {
-  grass: '#7fb85a',
-  grassDark: '#5f9a4c',
+  grass: '#829461',
+  grassDark: '#637b57',
   concrete: '#cfc6ad',
   asphalt: '#59666b',
   stripe: '#f6e3a0',
@@ -28,9 +28,9 @@ const C = {
   slate: '#55606b',
   blue: '#4f8fb0',
   gold: '#e9aa3e',
-  leaf: '#4f9a5c',
-  leafLight: '#7fb85c',
-  leafDark: '#3f7f52',
+  leaf: '#567c52',
+  leafLight: '#79945d',
+  leafDark: '#405d49',
   trunk: '#7d6447',
   glass: '#3c7184',
   red: '#cf6a4c',
@@ -242,16 +242,21 @@ export const LAND_COLORS = {
   tanks: '#c4bda2',
   containers: '#abafac',
 };
-export const landColor = (l) => l.col || LAND_COLORS[l.kind] || '#c9bf9e';
+// The classic map uses a residential colour for the Vondelingenplaat industrial estate.
+export const landStyle = (l) =>
+  MAP.id === 'europoort' && l.label === 'Vondelingenplaat' ? 'port' : l.kind;
+export const landColor = (l) =>
+  (landStyle(l) === l.kind ? l.col : null) || LAND_COLORS[landStyle(l)] || '#c9bf9e';
 const HARD = ['city', 'port', 'tanks', 'containers'];
 // On a real outline the district comes from the land use (maps/real-map.mjs).
 const USE = { p: 'port', c: 'city', g: 'park' };
-export const kindAt = (x, z) =>
-  SHAPE
-    ? SHAPE.inside(x, z)
-      ? undefined
-      : USE[MAP.landUseAt(x, z)]
-    : land.find((l) => l.kind !== 'pillar' && x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1)?.kind;
+export function kindAt(x, z) {
+  if (SHAPE) return SHAPE.inside(x, z) ? undefined : USE[MAP.landUseAt(x, z)];
+  const district = land.find(
+    (l) => l.kind !== 'pillar' && x > l.x0 && x < l.x1 && z > l.z0 && z < l.z1,
+  );
+  return district && landStyle(district);
+}
 export function landContains(x, z, w = 0, d = 0) {
   if (SHAPE) {
     const r = Math.hypot(w, d) / 2;
@@ -647,6 +652,14 @@ export function createHarborScenery(scene, quality = { light: false }) {
     });
     shape(roofGeo, C.slate, x, 4 + h, z, wide + 0.8, wide * 0.16, deep + 0.8, rot, false);
     shape(gableGeo, col, x, 4 + h, z, wide, wide * 0.16, deep, rot, false);
+    if (!quality.light && wide >= 18 && deep >= 18) {
+      for (const side of [-1, 1]) {
+        const offset = side * wide * 0.22;
+        const xDoor = x + Math.cos(rot) * offset + Math.sin(rot) * (deep / 2 + 0.08);
+        const zDoor = z - Math.sin(rot) * offset + Math.cos(rot) * (deep / 2 + 0.08);
+        box(4.4, 3.8, 0.22, C.dark, xDoor, 5.9, zDoor, rot);
+      }
+    }
     skirt(x, z, wide, deep, rot, 5, 0.32);
     claim(x, z, Math.max(wide, deep) * 0.6);
   }
@@ -786,16 +799,29 @@ export function createHarborScenery(scene, quality = { light: false }) {
       skirt(x, z, 12.2, 5.8, 0, 2.5, 0.3);
       claim(x, z, 7);
     } else if (d.type === 'house') {
-      const wide = 9 + rnd() * 3.5;
+      if (kindAt(x, z) === 'port') continue;
+      const variant = hash2(x / 39, z / 43);
+      const wide = 8.5 + rnd() * 4.5;
+      const deep = 9 + rnd() * 4;
+      const h = variant < 0.3 ? 4.1 : variant > 0.76 ? 8.6 : 6.1;
+      const rot = variant < 0.47 ? Math.PI / 2 : 0;
+      if (!landContains(x, z, 15, 15) || roadNear(x, z, 7)) continue;
       house(
         x,
         z,
         wide,
-        9.5 + rnd() * 2,
-        5.6 + rnd() * 1.6,
+        deep,
+        h,
         rnd() > 0.45 ? pick(BRICK) : pick(PLASTER),
         pick(ROOFS),
+        rot,
+        3,
+        wide * (0.25 + 0.2 * variant),
       );
+      if (!quality.light && variant > 0.55) {
+        const ridge = wide * (0.25 + 0.2 * variant);
+        box(0.9, 1.8, 1.1, '#74645b', x, 4 + h + ridge + 0.45, z, rot);
+      }
     } else if (d.type === 'block') {
       const w = Math.max(11, Math.min(30, d.w || 16)),
         dd = Math.max(11, Math.min(30, d.d || 16));
@@ -884,7 +910,7 @@ export function createHarborScenery(scene, quality = { light: false }) {
   }
   // Ground cover: polder parcels with ditches on open land, lawns in towns and parks.
   // Farms, hedgerows and poplars keep the polder from being a bare green sheet.
-  const fields = ['#8cc463', '#76b052', '#a3cc6c', '#7fb957', '#b9cf73', '#6fa64f'];
+  const fields = ['#8d9f63', '#7f945d', '#a1a571', '#879862', '#aaa87b', '#758b59'];
   for (const l of land) {
     if (l.kind === 'pillar') continue;
     const x0 = Math.max(-MAP.halfWidth, l.x0),
@@ -892,6 +918,40 @@ export function createHarborScenery(scene, quality = { light: false }) {
       z0 = Math.max(MAP.zMin, l.z0),
       z1 = Math.min(MAP.zMax, l.z1);
     if (x1 - x0 < 30 || z1 - z0 < 30) continue;
+    const kind = landStyle(l);
+    if (kind === 'port' || kind === 'tanks' || kind === 'containers') {
+      // Fill the clear lots with equipment suited to the district.
+      const spacing = kind === l.kind ? 156 : 94;
+      for (let x = x0 + 43; x < x1 - 25; x += spacing)
+        for (let z = z0 + 42; z < z1 - 28; z += spacing) {
+          if (!landContains(x, z, 65, 72) || !open(x, z, 34)) continue;
+          const lot = hash2(x / 87, z / 94);
+          flat(63, 70, lot < 0.42 ? '#aaa89c' : '#96978d', x, 4.18, z);
+          if (kind === 'containers') {
+            for (const dx of [-16, 0, 16])
+              for (const dz of [-12, 0]) {
+                const height = 1 + Math.floor(hash2((x + dx) / 11, (z + dz) / 7) * 3);
+                const colour = pick(palette);
+                box(12.2, 2.9 * height, 5.8, colour, x + dx, 4.2 + 1.45 * height, z + dz);
+                for (let level = 1; level < height; level++)
+                  box(12.28, 0.12, 5.86, C.steel, x + dx, 4.2 + 2.9 * level, z + dz);
+              }
+            if (!quality.light) truckParts(x + 13, z + 24, 0, C.blue);
+          } else if (kind === 'tanks' || (kind !== l.kind && lot < 0.42)) {
+            for (const dz of [-16, 16]) {
+              shape(tankGeo, pick(tankShell), x, 11, z + dz, 11, 14, 11, 0, false, 0.7);
+              shape(coneGeo, '#dbdad0', x, 18.5, z + dz, 11, 1.4, 11);
+            }
+            box(2, 1.1, 45, C.steel, x + 17, 7.6, z);
+          } else {
+            const width = 24 + lot * 18;
+            shed(x - 5, z - 7, width, 36, 7 + lot * 5, pick(SHED));
+            if (!quality.light) truckParts(x + 13, z + 24, 0, C.blue);
+          }
+          claim(x, z, 32);
+        }
+      continue;
+    }
     for (let x = x0 + 60; x < x1 - 40; x += 160)
       for (let z = z0 + 60; z < z1 - 40; z += 160) {
         if (!landContains(x, z, 90, 90)) continue;
@@ -1111,7 +1171,7 @@ export function createHarborScenery(scene, quality = { light: false }) {
     for (const f of footprints) {
       const { x, z } = f;
       if (f.kind === 'city' && open(x, z, 36)) {
-        flat(58, 58, rnd() > 0.5 ? C.grass : '#8fc468', x, 4.2, z);
+        flat(58, 58, rnd() > 0.5 ? C.grass : '#8a9e70', x, 4.2, z);
         flat(58, 3, '#dccfae', x, 4.26, z, 0.785, true);
         for (let i = 0; i < 7; i++) {
           const a = i * 0.9 + rnd(),
@@ -1122,7 +1182,7 @@ export function createHarborScenery(scene, quality = { light: false }) {
         claim(x, z, 30);
       } else if ((f.kind === 'town' || f.kind === 'town2') && rnd() < 0.5 && open(x, z, 30)) {
         // a few houses round a green: the village fills in
-        flat(46, 40, '#8fc468', x, 4.2, z);
+        flat(46, 40, '#8a9e70', x, 4.2, z);
         for (const [dx, dz] of [
           [-14, -11],
           [14, -11],
@@ -1140,35 +1200,6 @@ export function createHarborScenery(scene, quality = { light: false }) {
           );
         tree(x + 18, z + 10, 0.9 + rnd() * 0.4);
         claim(x, z, 26);
-      } else if (f.kind === 'tanks' && rnd() < 0.55 && open(x, z, 30)) {
-        // a small tank pit of its own
-        for (const [dx, dz, r] of [
-          [-11, -8, 8],
-          [10, -9, 6.5],
-          [1, 11, 7.5],
-        ]) {
-          const h = 8 + r * 0.6;
-          shape(tankGeo, pick(tankShell), x + dx, 4 + h / 2, z + dz, r, h, r, 0, false, 0.7);
-          shape(coneGeo, '#fbf9f1', x + dx, 4.7 + h, z + dz, r, 1.4, r);
-          skirtRound(x + dx, z + dz, r, 5, 0.36);
-        }
-        claim(x, z, 26);
-      } else if ((f.kind === 'port' || f.kind === 'containers') && open(x, z, 34)) {
-        const what = rnd();
-        if (what < 0.4)
-          shed(x, z, 26, 46, 9 + rnd() * 4, pick(SHED), rnd() > 0.5 ? 0 : Math.PI / 2);
-        else if (what < 0.75) {
-          for (let i = 0; i < 3; i++)
-            for (let j = 0; j < 2; j++) {
-              const cx = x - 14 + i * 14,
-                cz = z - 5 + j * 10,
-                levels = 1 + Math.floor(rnd() * 3);
-              for (let k = 0; k < levels; k++)
-                box(12.2, 2.9, 5.8, pick(palette), cx, 5.55 + k * 3, cz, 0, false, 0.82);
-            }
-          skirt(x, z, 42, 18, 0, 3, 0.3);
-        } else for (let i = 0; i < 4; i++) truckParts(x - 9 + i * 6, z, 0, pick(palette));
-        claim(x, z, 30);
       }
     }
   // Beyond the chart: the polder runs on to the horizon, with hedgerows, farms and

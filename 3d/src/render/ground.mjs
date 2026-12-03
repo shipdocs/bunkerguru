@@ -49,9 +49,9 @@ export function groundTexture(kind, col, N = 512) {
     };
     if (GREEN.includes(kind) || kind === 'town' || kind === 'town2') {
       for (let i = 0; i < 90; i++)
-        blob(rnd() * N, rnd() * N, (5 + rnd() * 16) * m, shade(col, 0.88 + rnd() * 0.24));
-      speckle(N * 3, 0.78, 0.92, 2);
-      speckle(N * 2, 1.08, 1.2, 2);
+        blob(rnd() * N, rnd() * N, (5 + rnd() * 16) * m, shade(col, 0.94 + rnd() * 0.12));
+      speckle(N * 3, 0.88, 0.97, 2);
+      speckle(N * 2, 1.02, 1.12, 2);
       // buttercups and daisies
       for (let i = 0; i < N / 3; i++) {
         c.fillStyle = rnd() > 0.5 ? '#f3e79a' : '#f4f2e4';
@@ -77,15 +77,10 @@ export function groundTexture(kind, col, N = 512) {
           }
       }
       if (kind === 'town' || kind === 'town2') {
-        // village lanes with a kerb, and hedged gardens behind the houses
-        for (const p of [60, 180])
-          for (const horizontal of [true, false]) {
-            line(horizontal, p, 7.5, '#bdb39c');
-            line(horizontal, p, 6, '#d9d0b8');
-          }
+        // The roads are meshes from the harbour map; keep the ground tile as gardens.
         for (let i = 0; i < 26; i++) {
           // garden plots: a darker lawn or a vegetable bed
-          c.fillStyle = rnd() > 0.3 ? shade(col, 0.86 + rnd() * 0.08) : '#b9a878';
+          c.fillStyle = rnd() > 0.3 ? shade(col, 0.91 + rnd() * 0.1) : '#8d896d';
           c.fillRect(rnd() * N, rnd() * N, (8 + rnd() * 10) * m, (8 + rnd() * 10) * m);
         }
       }
