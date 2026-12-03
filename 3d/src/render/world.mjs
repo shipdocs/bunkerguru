@@ -472,7 +472,12 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
   rainGeo.setAttribute('position', new T.BufferAttribute(rainPos, 3));
   const rain = new T.LineSegments(
     rainGeo,
-    new T.LineBasicMaterial({ color: '#dfeaf2', transparent: true, opacity: 0.5, fog: false }),
+    new T.LineBasicMaterial({
+      color: '#bfd2de',
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false,
+    }),
   );
   rain.name = 'rain';
   rain.frustumCulled = false;
@@ -486,9 +491,10 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
   function updateRain(wx, dt) {
     const target = wx.kind === 'buien' ? 1 : wx.kind === 'regen' ? 0.55 : 0;
     wet += (target - wet) * Math.min(1, dt * 0.4);
+    waterMat.uniforms.rain.value = wet;
     rain.visible = wet > 0.02;
     if (!rain.visible) return;
-    rain.material.opacity = 0.2 + wet * 0.4;
+    rain.material.opacity = 0.1 + wet * 0.19;
     rain.geometry.setDrawRange(0, Math.ceil(RAIN * Math.min(1, wet * 1.2)) * 2);
     rain.position.set(camera.position.x, 0, camera.position.z);
     const vx = wx.wind.x * 22,
@@ -507,9 +513,9 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
       rainPos[k] = x;
       rainPos[k + 1] = y;
       rainPos[k + 2] = z;
-      rainPos[k + 3] = x - vx * 0.06;
-      rainPos[k + 4] = y + fall * 0.06;
-      rainPos[k + 5] = z - vz * 0.06;
+      rainPos[k + 3] = x - vx * 0.032;
+      rainPos[k + 4] = y + fall * 0.032;
+      rainPos[k + 5] = z - vz * 0.032;
     }
     rain.geometry.getAttribute('position').needsUpdate = true;
   }

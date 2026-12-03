@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bridgeLabelScale } from '../src/render/primitives.mjs';
-import { nextCamera, followYaw, cameraPose, bridgeEye, bridgeDir } from '../src/render/camera.mjs';
+import {
+  nextCamera,
+  followYaw,
+  followFraming,
+  cameraPose,
+  bridgeEye,
+  bridgeDir,
+} from '../src/render/camera.mjs';
 test('follow camera stays astern and aims forward at all headings', () => {
   for (const h of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 5.9]) {
     const s = { x: 35, z: 80, h, u: 4 },
@@ -10,6 +17,24 @@ test('follow camera stays astern and aims forward at all headings', () => {
     assert((p.position.x - s.x) * f.x + (p.position.z - s.z) * f.z < 0);
     assert((p.focus.x - s.x) * f.x + (p.focus.z - s.z) * f.z > 0);
     assert(p.position.y > 40);
+  }
+});
+test('follow framing shows the hull from the water side at either quay', () => {
+  for (const h of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const ship = { x: 30, z: 50, h, u: 0 };
+    const open = followFraming(ship, null);
+    for (const side of [-1, 1]) {
+      const quay = {
+        x: ship.x + Math.cos(h) * 12 * side,
+        z: ship.z + Math.sin(h) * 12 * side,
+        d: 12,
+      };
+      const framing = followFraming(ship, quay);
+      const { position } = cameraPose(ship, 'follow', -h, 0.65, 160, framing);
+      const offset = (position.x - ship.x) * Math.cos(h) + (position.z - ship.z) * Math.sin(h);
+      assert(Math.sign(offset) === -side);
+      assert(framing.elevation > open.elevation);
+    }
   }
 });
 test('heading wrap takes shortest turn, not a full orbit', () => {

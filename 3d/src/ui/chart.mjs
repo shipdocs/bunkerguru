@@ -1,6 +1,7 @@
 import {
   MAP,
   land,
+  roads,
   basins,
   terminals,
   waits,
@@ -50,6 +51,25 @@ export function createChart(canvas) {
     l,
     pts: l.kind === 'pillar' ? null : rectOutline(l).map((p) => project(p.x, p.z)),
   }));
+  const roadLines =
+    MAP.id === 'amsterdam'
+      ? roads.map(({ pts, width }) => ({
+          width: width * scale,
+          points: [
+            onChart(pts[0].x, pts[0].z),
+            ...pts.slice(1).flatMap((b, i) => {
+              const a = pts[i],
+                dx = b.x - a.x,
+                dz = b.z - a.z;
+              const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 40));
+              return Array.from({ length: steps }, (_, j) => {
+                const t = (j + 1) / steps;
+                return onChart(a.x + dx * t, a.z + dz * t);
+              });
+            }),
+          ],
+        }))
+      : [];
   // Strategy layer (fase 3): open jobs on their ships, where the rivals are heading.
   let hits = [];
   function chart(s, world) {
@@ -107,6 +127,25 @@ export function createChart(canvas) {
       map.strokeStyle = map.fillStyle;
       map.lineWidth = 0.3;
       map.stroke();
+    }
+    if (big && roadLines.length) {
+      map.save();
+      map.beginPath();
+      for (const { pts } of shapes) {
+        if (!pts) continue;
+        pts.forEach(([x, y], i) => (i ? map.lineTo(x, y) : map.moveTo(x, y)));
+        map.closePath();
+      }
+      map.clip();
+      map.strokeStyle = '#b7b2a1';
+      map.lineJoin = 'round';
+      for (const { width, points } of roadLines) {
+        map.beginPath();
+        points.forEach(([x, y], i) => (i ? map.lineTo(x, y) : map.moveTo(x, y)));
+        map.lineWidth = Math.max(0.35, width);
+        map.stroke();
+      }
+      map.restore();
     }
     for (const g of world.gates) {
       const [x, y] = onChart((g.x0 + g.x1) / 2, (g.z0 + g.z1) / 2),

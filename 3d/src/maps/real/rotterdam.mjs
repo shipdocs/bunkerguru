@@ -370,6 +370,9 @@ export default {
   ],
   // World positions of the landmarks (render/landmarks.mjs kinds).
   landmarks: [
+    { kind: 'sintjobs', name: 'Sint Jobsveem', x: -770, z: 650, r: 50, yaw: -0.13 },
+    { kind: 'laspalmas', name: 'Las Palmas', x: 1189, z: 516, r: 32, yaw: 0.9 },
+    { kind: 'entrepot', name: 'De Vijf Werelddelen', x: 1750, z: 530, r: 48, yaw: -0.25 },
     { kind: 'euromast', name: 'Euromast', x: -130, z: 400, r: 40 },
     { kind: 'depot', model: 'depot', name: 'Depot Boijmans', x: 450, z: -380, r: 45 },
     { kind: 'mill', name: 'Delfshaven', x: -1150, z: 300, r: 22, body: '#6b4a38' },

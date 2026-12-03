@@ -241,22 +241,43 @@ for (const l of land) {
     [l.x1, l.z1, l.x0, l.z1, 0, 1],
     [l.x0, l.z1, l.x0, l.z0, -1, 0],
   ]) {
-    const length = Math.hypot(x1 - x0, z1 - z0),
-      count = Math.ceil(length / 30);
-    for (let i = 0; i < count; i++) {
-      const a = i / count,
-        b = (i + 1) / count,
-        x = x0 + ((x1 - x0) * (a + b)) / 2,
-        z = z0 + ((z1 - z0) * (a + b)) / 2;
-      if (waterAtM(x + nx * 2, z + nz * 2))
-        shoreSegments.push({
-          x,
-          z,
-          width: Math.abs(x1 - x0) / count || 2,
-          depth: Math.abs(z1 - z0) / count || 2,
-          nx,
-          nz,
-        });
+    const length = Math.hypot(x1 - x0, z1 - z0);
+    const breaks = new Set([0, 1]);
+    // Follow the ends of Amsterdam's inset docks exactly. Otherwise a 30 m
+    // wall sampled at its midpoint can project across a narrow inlet mouth.
+    if (MAP.id === 'amsterdam') {
+      const alongX = nz !== 0;
+      const outside = alongX ? z0 + nz * 2 : x0 + nx * 2;
+      for (const other of land) {
+        const low = alongX ? other.z0 : other.x0;
+        const high = alongX ? other.z1 : other.x1;
+        if (outside <= low || outside >= high) continue;
+        for (const edge of alongX ? [other.x0, other.x1] : [other.z0, other.z1]) {
+          const t = alongX ? (edge - x0) / (x1 - x0) : (edge - z0) / (z1 - z0);
+          if (t > 0 && t < 1) breaks.add(t);
+        }
+      }
+    }
+    const ends = [...breaks].sort((a, b) => a - b);
+    for (let part = 1; part < ends.length; part++) {
+      const from = ends[part - 1],
+        span = ends[part] - from,
+        count = Math.ceil((length * span) / 30),
+        step = span / count;
+      for (let i = 0; i < count; i++) {
+        const t = from + (i + 0.5) * step,
+          x = x0 + (x1 - x0) * t,
+          z = z0 + (z1 - z0) * t;
+        if (waterAtM(x + nx * 2, z + nz * 2))
+          shoreSegments.push({
+            x,
+            z,
+            width: Math.abs(x1 - x0) * step || 2,
+            depth: Math.abs(z1 - z0) * step || 2,
+            nx,
+            nz,
+          });
+      }
     }
   }
 }

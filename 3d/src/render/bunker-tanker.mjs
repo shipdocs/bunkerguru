@@ -131,6 +131,73 @@ export function createBunkerTanker(profile, { editable = false } = {}) {
       capRail.rotation.y = wall.rotation.y;
     }
   }
+  // Project the name onto the curve of the white bow bulwark. The painted strokes
+  // are geometry, so the editable model and the game can share the same lettering.
+  const bowWidth = (z) => {
+    let edge = 0;
+    for (let i = 1; i < n; i++) {
+      const a = outline[i - 1],
+        b = outline[i];
+      if (a.y === b.y || (z - a.y) * (z - b.y) > 0) continue;
+      edge = Math.max(edge, Math.abs(a.x + ((z - a.y) / (b.y - a.y)) * (b.x - a.x)));
+    }
+    return edge;
+  };
+  const lettering = {
+    L: [
+      [0, 1, 0, 0],
+      [0, 0, 1, 0],
+    ],
+    E: [
+      [0, 1, 0, 0],
+      [0, 1, 1, 1],
+      [0, 0.5, 0.77, 0.5],
+      [0, 0, 1, 0],
+    ],
+    O: [
+      [0.15, 0, 0.85, 0],
+      [0.85, 0, 1, 0.16],
+      [1, 0.16, 1, 0.84],
+      [1, 0.84, 0.85, 1],
+      [0.85, 1, 0.15, 1],
+      [0.15, 1, 0, 0.84],
+      [0, 0.84, 0, 0.16],
+      [0, 0.16, 0.15, 0],
+    ],
+    N: [
+      [0, 0, 0, 1],
+      [0, 1, 1, 0],
+      [1, 0, 1, 1],
+    ],
+    R: [
+      [0, 0, 0, 1],
+      [0, 1, 0.8, 1],
+      [0.8, 1, 1, 0.8],
+      [1, 0.8, 0.8, 0.54],
+      [0.8, 0.54, 0, 0.54],
+      [0.43, 0.54, 1, 0],
+    ],
+  };
+  for (const side of [-1, 1]) {
+    const letterPoint = (index, u, v) => {
+      const z = -0.417 * L - side * (index - 3 + u * 0.77 - 0.385) * (L * 0.0072);
+      return [side * (bowWidth(z) + 0.104), 2.66 + 0.46 * v, z];
+    };
+    for (const [i, letter] of [...'LEONORE'].entries())
+      for (const [u, v, x, y] of lettering[letter])
+        rod(letterPoint(i, u, v), letterPoint(i, x, y), 0.038, '#176091');
+    // White draught marks on the flat sides just aft of the curved bow.
+    for (let i = 0; i < 7; i++)
+      box(
+        0.026,
+        0.065,
+        i % 2 ? 0.24 : 0.44,
+        '#d4d7cb',
+        side * (B * 0.5 + 0.015),
+        0.35 + i * 0.2,
+        -L * 0.32,
+      );
+  }
   const rail = (x, z0, z1, y = 2.7) => {
     for (const h of [0.55, 1.05]) rod([x, y + h, z0], [x, y + h, z1], 0.035);
     const count = Math.ceil((z1 - z0) / 2.8);
@@ -148,17 +215,30 @@ export function createBunkerTanker(profile, { editable = false } = {}) {
   // Wheelhouse cap (pet): orange roof overhanging the house all round.
   box(B * 0.81, 0.2, L * 0.095, C.cap, 0, 8.35, L * 0.285);
   box(B * 0.8, 0.07, L * 0.094, C.cap, 0, 8.48, L * 0.285);
+  box(B * 0.795, 0.13, L * 0.093, '#d87e13', 0, 8.24, L * 0.285);
+  box(B * 0.73, 0.09, L * 0.083, '#f4b24c', 0, 8.54, L * 0.285);
+  for (const z of [L * 0.242 - 0.075, L * 0.328 + 0.075]) {
+    box(B * 0.73, 0.14, 0.16, C.blue, 0, 6.78, z);
+    box(B * 0.73, 0.09, 0.13, '#d6e3df', 0, 8.08, z);
+  }
   box(B * 0.71, 1.28, 0.06, C.glass, 0, 7.45, L * 0.242 - 0.03);
   box(B * 0.7, 1.18, 0.06, C.glass, 0, 7.45, L * 0.328 + 0.03);
   for (let i = -2; i <= 2; i++) box(0.08, 1.4, 0.11, C.white, i * B * 0.14, 7.45, L * 0.242 - 0.06);
   for (const side of [-1, 1]) {
     box(0.06, 1.25, L * 0.07, C.glass, side * B * 0.388, 7.45, L * 0.285);
+    for (const z of [L * 0.26, L * 0.285, L * 0.31])
+      box(0.1, 1.29, 0.095, C.white, side * B * 0.391, 7.45, z);
     for (let i = 0; i < 5; i++) {
       const z = L * (0.27 + i * 0.039);
       box(0.08, 1.15, 1.3, C.steel, side * B * 0.418, 4.65, z);
       box(0.09, 0.93, 1.08, C.glass, side * B * 0.423, 4.65, z);
     }
     rail(side * B * 0.42, L * 0.34, L * 0.455, 5.95);
+    // Air scoops and the edge of the aft walking deck.
+    box(1.05, 0.58, 1.36, C.white, side * B * 0.298, 6.23, L * 0.413);
+    for (let slat = 0; slat < 3; slat++)
+      box(0.04, 0.085, 0.91, C.hull, side * (B * 0.298 + 0.53), 6.06 + slat * 0.16, L * 0.413);
+    box(0.44, 0.04, L * 0.123, '#6d7570', side * B * 0.356, 5.977, L * 0.392);
     // Fender tyres and lifebuoys.
     for (let z = -L * 0.25; z < L * 0.39; z += L * 0.16) {
       const tyre = mesh(new T.TorusGeometry(0.42, 0.17, 6, 12), C.rubber, side * B * 0.503, 1.4, z);
@@ -244,6 +324,18 @@ export function createBunkerTanker(profile, { editable = false } = {}) {
   // Anchor windlass and foremast.
   box(B * 0.38, 0.4, 1.4, C.blue, 0, 2.95, -L * 0.41);
   rod([-B * 0.18, 3.5, -L * 0.41], [B * 0.18, 3.5, -L * 0.41], 0.18, C.steel);
+  for (const side of [-1, 1]) {
+    const x = side * B * 0.13,
+      z = -L * 0.41;
+    const drum = tube(0.37, 0.49, '#354142', x, 3.48, z);
+    drum.rotation.z = Math.PI / 2;
+    for (const end of [-0.27, 0.27]) {
+      const rim = tube(0.44, 0.085, C.steel, x + end, 3.48, z);
+      rim.rotation.z = Math.PI / 2;
+    }
+    rod([x, 3.17, z - 0.25], [x, 2.88, -L * 0.465], 0.064, '#5e6057');
+    box(0.55, 0.18, 0.66, C.steel, x, 2.79, -L * 0.466);
+  }
   // Foremast carries the masthead light at least 1 m above the side lights (RPR/BPR 3.08).
   rod([0, 2.8, -L * 0.435], [0, 8.4, -L * 0.435], 0.1);
   rod([-1.8, 7.2, -L * 0.435], [1.8, 7.2, -L * 0.435], 0.06);

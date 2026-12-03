@@ -530,6 +530,7 @@ export function takeJob(s, world, id, fx = noFx, rnd = Math.random) {
       {
         who: r.name,
         spk: 3,
+        caption: !fx.card,
         text:
           'Hier ' +
           r.name +

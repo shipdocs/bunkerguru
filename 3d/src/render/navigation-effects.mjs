@@ -18,7 +18,7 @@ import {
 // Target zone on the water, route, mooring lines, bunker hose and wake foam.
 // A flat strip of the given width along a polyline on the water; u runs with the
 // distance (one dash per 22 m), so the dashes keep their size on any route.
-export const ROUTE_WIDTH = 6;
+export const ROUTE_WIDTH = 3.8;
 export function routeRibbon(points, width = ROUTE_WIDTH, y = 0.95) {
   const pos = [],
     uv = [],
@@ -54,7 +54,7 @@ export function createNavigationEffects(scene, mesh, vesselProfile) {
       new T.MeshBasicMaterial({
         color,
         transparent: true,
-        opacity: 0.12,
+        opacity: 0.055,
         depthWrite: false,
         side: T.DoubleSide,
       }),
@@ -63,11 +63,13 @@ export function createNavigationEffects(scene, mesh, vesselProfile) {
       0,
     );
     m.castShadow = false;
+    m.userData.skipWaterMirror = true;
     const edge = new T.LineLoop(
       new T.BufferGeometry(),
-      new T.LineBasicMaterial({ color, transparent: true, opacity: 0.7 }),
+      new T.LineBasicMaterial({ color, transparent: true, opacity: 0.78 }),
     );
     edge.position.y = 0.7;
+    edge.userData.skipWaterMirror = true;
     scene.add(edge);
     let placed = null;
     const place = (r) => {
@@ -120,6 +122,9 @@ export function createNavigationEffects(scene, mesh, vesselProfile) {
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.8;
   beacon.add(ring);
+  beacon.traverse((part) => {
+    if (part.isMesh) part.userData.skipWaterMirror = true;
+  });
   beacon.visible = false;
   scene.add(beacon);
   let pulse = 0;
@@ -213,11 +218,15 @@ export function createNavigationEffects(scene, mesh, vesselProfile) {
   const routeTex = (() => {
     const cv = document.createElement('canvas');
     cv.width = 32;
-    cv.height = 4;
+    cv.height = 12;
     const c = cv.getContext('2d');
     if (c) {
       c.fillStyle = '#fff';
-      c.fillRect(0, 0, 20, 4);
+      c.beginPath?.();
+      if (typeof c.roundRect === 'function') {
+        c.roundRect(2, 1, 21, 10, 4);
+        c.fill();
+      } else c.fillRect(2, 1, 21, 10);
     }
     const t = new T.CanvasTexture(cv);
     t.wrapS = T.RepeatWrapping;
@@ -226,16 +235,16 @@ export function createNavigationEffects(scene, mesh, vesselProfile) {
   const line = new T.Mesh(
     new T.BufferGeometry(),
     new T.MeshBasicMaterial({
-      color: '#63f2ff',
+      color: '#8de7df',
       map: routeTex,
       transparent: true,
-      opacity: 0.9,
+      opacity: 0.68,
       depthWrite: false,
-      fog: false,
       side: T.DoubleSide,
     }),
   );
   line.renderOrder = 1;
+  line.userData.skipWaterMirror = true;
   line.frustumCulled = false;
   scene.add(line);
   const mooring = new T.LineSegments(
@@ -270,7 +279,7 @@ export function createNavigationEffects(scene, mesh, vesselProfile) {
     foamTick = 0;
   // Drift lines and current arrow, flat on the water (as in the 2D game): white =
   // where the bow points, dashed yellow = where she really goes, cyan = the stream.
-  const flat = (geo, color, map) => {
+  const flat = (geo, color, map = null) => {
     const m = new T.Mesh(
       geo,
       new T.MeshBasicMaterial({ color, map, transparent: true, depthWrite: false, fog: false }),
@@ -750,7 +759,7 @@ export function createNavigationEffects(scene, mesh, vesselProfile) {
       ringMat.opacity = 0.7 * (1 - k);
       flag.rotation.y = Math.sin(pulse * 3) * 0.25;
       // Keep the beacon readable from far away without dominating close up.
-      beamMat.opacity = 0.18 + 0.12 * Math.sin(pulse * 2.5) ** 2;
+      beamMat.opacity = 0.08 + 0.07 * Math.sin(pulse * 2.5) ** 2;
     }
     updateSmoke(s, dt, paused);
     updateDrift(s);

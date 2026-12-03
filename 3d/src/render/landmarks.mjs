@@ -1,6 +1,7 @@
 import * as T from '../../vendor/three.js';
 import { MAP, WARP, landAt, quayAxis, liners } from '../maps/index.mjs';
 import { GeometryBatch } from './scene-batch.mjs';
+import { harborBuildings } from './harbor-buildings.mjs';
 import { model, MODEL_NAMES } from './models.mjs';
 // Landmarks: the shapes you steer by in the real port. Cartoon models, but each one
 // stands where it stands on the harbour chart, in the s/n units of the 2D map
@@ -71,6 +72,9 @@ export const LANDMARKS = {
     { kind: 'stadium', model: 'dekuip', name: 'De Kuip', s: 3900, n: 850, r: 85 },
   ],
   europoort: [
+    { kind: 'sleepvaartmuseum', name: 'Nationaal Sleepvaart Museum', s: 225, n: -399, r: 13 },
+    { kind: 'visbank', name: 'Visbank Vlaardingen', s: 2445, n: -347, r: 15 },
+    { kind: 'nolet', name: 'Nolet Distillery', s: 3610, n: -380, r: 31 },
     { kind: 'barrier', model: 'maeslantkering', name: 'Maeslantkering', s: -500, n: 0 },
     { kind: 'turbines', name: 'Windpark Landtong', s: 60, n: 285, r: 20, count: 5, gap: 130 },
     {
@@ -107,6 +111,9 @@ export const LANDMARKS = {
     { kind: 'highrise', name: '', s: 4900, n: -640, r: 24, h: 140, w: 24, c: '#e9e4d8' },
   ],
   amsterdam: [
+    { kind: 'silodam', name: 'Silodam', s: 4073, n: 299, r: 37, yaw: -Math.PI / 2 },
+    { kind: 'gashouder', name: 'Gashouder · Westergas', s: 4080, n: 920, r: 33 },
+    { kind: 'hetschip', name: 'Het Schip', s: 4230, n: 615, r: 30 },
     { kind: 'steel', name: 'Hoogovens', s: -150, n: -520, r: 110 },
     { kind: 'turbines', name: 'Windpark Westpoort', s: 30, n: 250, r: 20, count: 2, gap: 120 },
     { kind: 'turbines', name: '', s: 660, n: 250, r: 20, count: 2, gap: 120 },
@@ -118,13 +125,18 @@ export const LANDMARKS = {
     { kind: 'refinery', name: '', s: 2450, n: 700, r: 95 },
     { kind: 'silo', name: 'Graansilo', s: 3900, n: 300, r: 45 },
     { kind: 'hammercrane', name: 'Faralda-kraan · NDSM-werf', s: 4250, n: -300, r: 70 },
-    { kind: 'rem', name: 'REM-eiland', s: 4400, n: 230, r: 16 },
-    { kind: 'pontsteiger', name: 'Pontsteiger', s: 4560, n: 300, r: 50 },
-    { kind: 'tower', name: "A'DAM Toren", s: 4620, n: -330, r: 30 },
+    { kind: 'rem', name: 'REM-eiland', s: 3838, n: 210, r: 16 },
+    { kind: 'pontsteiger', name: 'Pontsteiger', s: 3980, n: 248, r: 50 },
+    { kind: 'centraal', name: 'Amsterdam Centraal', s: 4540, n: 229, r: 75 },
+    { kind: 'eye', name: 'Eye Filmmuseum', s: 4543, n: -225, r: 43 },
+    { kind: 'adamtoren', name: "A'DAM Toren", s: 4620, n: -288, r: 24 },
     { kind: 'highrise', name: 'Sloterdijk', s: 4000, n: 800, r: 24, h: 95, w: 26, c: '#7f93a3' },
     { kind: 'highrise', name: '', s: 4080, n: 880, r: 24, h: 75, w: 24, c: '#d9d2c2' },
   ],
   antwerpen: [
+    { kind: 'zuiderterras', name: 'Zuiderterras', s: 3150, n: -246, r: 36 },
+    { kind: 'loodswezen', name: 'Loodswezen', s: 3560, n: -231, r: 29 },
+    { kind: 'felixarchief', name: 'FelixArchief', s: 3825, n: -505, r: 43 },
     {
       kind: 'cooling',
       name: 'Kerncentrale Doel',
@@ -150,6 +162,11 @@ export const LANDMARKS = {
     { kind: 'mas', name: 'MAS', s: 3760, n: -330, r: 28 },
     { kind: 'redstarline', name: 'Red Star Line Museum', s: 3440, n: -275, r: 58 },
     { kind: 'refinery', name: 'Petroleum Zuid', s: 4320, n: -700, r: 100 },
+  ],
+  training: [
+    { kind: 'vaarschool', name: 'Vaarschool', s: 245, n: -246, r: 18 },
+    { kind: 'reddingsloods', name: 'Reddingsloods', s: 725, n: 245, r: 16 },
+    { kind: 'oefenwatertoren', name: 'Watertoren', s: 1420, n: -247, r: 10 },
   ],
 };
 const toX = (s) => s * MAP.sn.k - MAP.sn.cx,
@@ -599,6 +616,8 @@ export function createLandmarks(scene, { mesh, textSprite }) {
         }
       }
       top = made.size.y + 14;
+    } else if (harborBuildings[l.kind]) {
+      top = harborBuildings[l.kind](k, f);
     } else if (l.kind === 'euromast') {
       k.box(46, 9, 22, '#e7e1d2', 0, 0, 0).box(46, 2, 22, '#4f7184', 0, 3.5, 0);
       k.cyl(5.5, 100, '#e7e1d2', 0, 0, 0);
@@ -897,14 +916,6 @@ export function createLandmarks(scene, { mesh, textSprite }) {
       k.box(110, 5, 40, '#cfc8b8', 0, 0, 0);
       beacon(0, 90, 0);
       top = 102;
-    } else if (l.kind === 'tower') {
-      k.tower(30, 82, 30, '#323a47', 0, 0, 0, '#5d7890', 6);
-      k.box(38, 9, 38, '#262c36', 0, 82, 0).box(39, 3, 39, '#c0392b', 0, 88, 0);
-      k.box(46, 1.2, 8, '#e6ae54', 0, 91, 0); // the swing over the edge
-      k.box(60, 10, 26, '#e9e4d8', -50, 0, 0); // Eye film museum
-      k.put(G.oct, '#f4f1e6', -50, 16, 0, 36, 9, 16, 0.3, 0, 0, true);
-      beacon(0, 96, 0);
-      top = 110;
     } else if (l.kind === 'stadium') {
       // De Kuip: an oval bowl, a floating roof ring and four light masts.
       k.put(taperGeo(0.82, 24), '#b9bdc0', 0, 0, 0, 78, 20, 62);

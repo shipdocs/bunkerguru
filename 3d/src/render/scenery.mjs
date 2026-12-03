@@ -5,9 +5,11 @@ import {
   WARP,
   land,
   waterAtM,
+  landAtM,
   quayAxis,
   shoreSegments,
   basins,
+  customers,
   decor,
   roads,
   bridges,
@@ -82,6 +84,26 @@ const boxGeo = dropFaces(fullBox, (x, y) => y < -0.5),
   coneGeo = new T.ConeGeometry(1, 1, 12, 1, true),
   spireGeo = new T.ConeGeometry(1, 1, 4, 1, true),
   leafGeo = new T.IcosahedronGeometry(1, 0);
+// A vertical strip with its normal towards local +z, used for the coloured
+// bands of a quay face. The collision shoreline is supplied by the harbour map.
+const quayFaceGeo = new T.PlaneGeometry(1, 1);
+const QUAY_FACE = {
+  industrial: [
+    [-2.7, 0.65, '#3c4846'],
+    [0.65, 1.65, '#5d6457'],
+    [1.65, 4.04, '#717775'],
+  ],
+  masonry: [
+    [-2.7, 0.65, '#474a40'],
+    [0.65, 1.65, '#6d6654'],
+    [1.65, 4.04, '#8e7564'],
+  ],
+  bank: [
+    [-2.7, 0.5, '#465753'],
+    [0.5, 1.7, '#646c59'],
+    [1.7, 4.04, '#797c69'],
+  ],
+};
 // Unit pitched roof, ridge along Z: the two slopes, and the two gable triangles that
 // take the colour of the wall below.
 const roofGeo = flatGeometry(
@@ -232,12 +254,12 @@ const noise = (x, z) => {
 };
 // Ground colour per district of the 2D map; world.mjs paints the land with it.
 export const LAND_COLORS = {
-  north: '#7fb957',
-  park: '#6fae55',
-  island: '#84b95c',
-  base: '#7fb957',
-  town: '#9cc07a',
-  town2: '#9cc07a',
+  north: '#899f65',
+  park: '#789962',
+  island: '#8fa56b',
+  base: '#869d65',
+  town: '#96ab76',
+  town2: '#9eae7a',
   city: '#cdc2ab',
   port: '#b9b6aa',
   tanks: '#c4bda2',
@@ -577,8 +599,23 @@ export function createHarborScenery(scene, quality = { light: false }) {
           if (Math.hypot(o[0] - x, o[1] - z) < o[2] + r) return false;
     return true;
   }
+  const surfaceRoads = [...roads];
+  const hemhaven = MAP.id === 'amsterdam' && basins.find((b) => b.name === 'Hemhaven');
+  if (hemhaven) {
+    const x = hemhaven.x0 - 24;
+    const trunk = roads.find(({ pts: [a, b] }) => a.z === b.z && a.z < hemhaven.z0);
+    if (trunk) {
+      surfaceRoads.push({
+        pts: [
+          { x, z: trunk.pts[0].z },
+          { x, z: hemhaven.z1 - 20 },
+        ],
+        width: 9,
+      });
+    }
+  }
   const roadNear = (x, z, m) =>
-    roads.some((r) =>
+    surfaceRoads.some((r) =>
       r.pts.some((a, i) => {
         const b = r.pts[i + 1];
         if (!b) return false;
@@ -744,8 +781,12 @@ export function createHarborScenery(scene, quality = { light: false }) {
     inFrame(x, z, null, () => {
       const c = Math.cos(rot),
         s = Math.sin(rot);
-      box(2.8, 3.4, 9, col, x + s * 1.6, 6.1, z + c * 1.6, rot, true, 0.8);
-      box(2.7, 2.9, 2.6, C.cream, x - s * 4.5, 5.8, z - c * 4.5, rot, true, 0.8);
+      const previous = single;
+      const center = inWorld(x, z);
+      single = tileFor(center.x, center.z, false);
+      box(2.8, 3.4, 9, col, x + s * 1.6, 6.1, z + c * 1.6, rot, false, 0.8);
+      box(2.7, 2.9, 2.6, C.cream, x - s * 4.5, 5.8, z - c * 4.5, rot, false, 0.8);
+      single = previous;
     });
   const green = (k) => ['north', 'park', 'island', 'base', 'town', 'town2'].includes(k);
   // Decoration from the 2D map, thinned so phones stay smooth. Same seed → same harbour.
@@ -1026,14 +1067,15 @@ export function createHarborScenery(scene, quality = { light: false }) {
       }
   }
   // Water's edge. Port and city: a dark quay wall with a pale coping, bollards and
-  // fenders. Polder, park and village: stone at the waterline under a grass bank.
+  // fenders. Residential quays get masonry and a path. Fields and parks keep a stone bank.
   // Drawn 0.3 m proud of the land, so the collision edge stays where it is.
   const edges = [];
   single = quays;
   axis = 'affine'; // the wall and its coping follow the warped edge exactly
   for (const sg of shoreSegments) {
     // A real outline runs at any angle: the pieces are turned along their wall.
-    const rot = sg.length ? Math.atan2(sg.nx, sg.nz) : 0,
+    const faceRot = Math.atan2(sg.nx, sg.nz),
+      rot = sg.length ? faceRot : 0,
       alongX = !!sg.length || sg.nz !== 0,
       len = sg.length || (alongX ? sg.width : sg.depth),
       kind = kindAt(sg.x - sg.nx * 3, sg.z - sg.nz * 3),
@@ -1041,21 +1083,86 @@ export function createHarborScenery(scene, quality = { light: false }) {
       d = (t) => (alongX ? t : len + 0.2),
       at = (o) => [sg.x + sg.nx * o, sg.z + sg.nz * o];
     edges.push({ sg, alongX, len, kind });
-    if (HARD.includes(kind)) {
-      let [x, z] = at(0.05);
-      box(w(0.6), 7.4, d(0.6), '#4f5a63', x, 0.3, z, rot, false, 0.55);
-      [x, z] = at(-0.9);
-      box(w(2.6), 0.5, d(2.6), '#efe8d3', x, 4.2, z, rot);
-      if (quality.light) continue;
-      [x, z] = at(-1.6);
-      box(0.8, 1, 0.8, C.dark, x, 4.9, z);
-      [x, z] = at(0.45);
-      box(alongX ? 0.7 : 0.3, 3.4, alongX ? 0.3 : 0.7, '#22292e', x, 1.6, z, rot);
+    const industrial = kind === 'port' || kind === 'tanks' || kind === 'containers',
+      masonry = kind === 'city' || kind === 'town' || kind === 'town2',
+      finish = industrial ? 'industrial' : masonry ? 'masonry' : 'bank',
+      tangentX = sg.nz,
+      tangentZ = -sg.nx;
+    const [wallX, wallZ] = at(0.29);
+    for (const [low, high, color] of QUAY_FACE[finish])
+      shape(quayFaceGeo, color, wallX, (low + high) / 2, wallZ, len + 0.16, high - low, 1, faceRot);
+
+    // Check the back of a strip against the outline before painting across tight
+    // corners, inlets or the opposite side of a narrow pier.
+    const landStrip = (back, width) => {
+      const [x, z] = at(-back);
+      return [-0.46, 0, 0.46].every((u) =>
+        [-width / 2, width / 2].every((v) =>
+          landAtM(x + tangentX * len * u - sg.nx * v, z + tangentZ * len * u - sg.nz * v),
+        ),
+      );
+    };
+    const workingQuay =
+      industrial ||
+      customers.some((ship) => {
+        const dx = ship.shipMX - sg.x,
+          dz = ship.shipMZ - sg.z,
+          normalDistance = dx * sg.nx + dz * sg.nz,
+          alongDistance = dx * tangentX + dz * tangentZ,
+          alignment = Math.abs(Math.sin(ship.mh) * tangentX - Math.cos(ship.mh) * tangentZ);
+        return (
+          alignment > 0.9 &&
+          normalDistance >= 0 &&
+          normalDistance <= ship.beam / 2 + 20 &&
+          Math.abs(alongDistance) <= ship.length / 2 + len / 2
+        );
+      });
+    if (workingQuay || masonry) {
+      const back = workingQuay ? 4.7 : 4.2,
+        width = workingQuay ? 6.7 : 5.2;
+      if (landStrip(back, width)) {
+        const [x, z] = at(-back);
+        flat(w(width), d(width), workingQuay ? '#828580' : '#a48c76', x, 4.17, z, rot);
+        if (!quality.light && workingQuay && len >= 10) {
+          const [sx, sz] = at(-2.2);
+          flat(
+            alongX ? len * 0.38 : 0.26,
+            alongX ? 0.26 : len * 0.38,
+            '#d6ad61',
+            sx,
+            4.22,
+            sz,
+            rot,
+          );
+        }
+      }
+    }
+    if (industrial || masonry) {
+      const [cx, cz] = at(-0.88);
+      box(w(2.2), 0.34, d(2.2), industrial ? '#c4beb0' : '#c9baa5', cx, 4.12, cz, rot);
+      if (!quality.light && len >= 10) {
+        const [x, z] = at(-1.48);
+        box(0.83, 0.22, 0.7, '#73726b', x, 4.32, z, rot, true);
+        box(0.49, 0.68, 0.49, C.dark, x, 4.7, z, rot);
+        if (industrial) {
+          const [fx, fz] = at(0.43);
+          box(alongX ? 0.73 : 0.37, 3.05, alongX ? 0.37 : 0.73, '#22292e', fx, 1.64, fz, rot);
+        }
+      }
     } else {
-      let [x, z] = at(0.1);
-      box(w(0.8), 4.6, d(0.8), '#8d8f84', x, -0.9, z, rot, false, 0.6);
-      [x, z] = at(-1.6);
-      box(w(3.2), 0.3, d(3.2), C.grassDark, x, 4.1, z, rot);
+      const [x, z] = at(-1.4);
+      box(w(2.95), 0.21, d(2.95), '#687451', x, 4.05, z, rot);
+      // Sparse armour stone and reed clumps, placed deterministically so the bank
+      // reads as one continuous edge even as graphics detail switches with distance.
+      if (len >= 12 && hash2(sg.x + 7, sg.z - 31) < (SHAPE ? 0.32 : 0.46)) {
+        for (const u of [-0.27, 0.21]) {
+          const px = wallX + u * len * tangentX;
+          const pz = wallZ + u * len * tangentZ;
+          shape(leafGeo, '#969685', px, 2.85, pz, 1.36, 0.62, 1.05, rot, true);
+        }
+        const [rx, rz] = at(-2.15);
+        if (landAtM(rx, rz)) shape(leafGeo, '#788354', rx, 4.3, rz, 2.1, 0.5, 0.58, rot, true);
+      }
     }
     if (quality.light) continue;
     // A band of shade on the land behind the edge gives the quay its depth.
@@ -1063,7 +1170,7 @@ export function createHarborScenery(scene, quality = { light: false }) {
       [bx, bz] = at(-9),
       hx = sg.length ? (-sg.nz * (len + 0.2)) / 2 : alongX ? len / 2 + 0.1 : 0,
       hz = sg.length ? (sg.nx * (len + 0.2)) / 2 : alongX ? 0 : len / 2 + 0.1,
-      a = HARD.includes(kind) ? 0.26 : 0.16,
+      a = industrial || masonry ? 0.22 : 0.16,
       quad = [ax - hx, az - hz, ax + hx, az + hz, bx + hx, bz + hz, bx - hx, bz - hz];
     // wind the quad so it faces up whichever way the shore runs
     const up =
@@ -1077,34 +1184,69 @@ export function createHarborScenery(scene, quality = { light: false }) {
   }
   single = null;
   axis = null;
-  // Roads of the 2D map, on land only, with a centre line and trees along them.
+  // The mapped roads run along either map axis. Merge their dry intervals before
+  // drawing so a boundary between districts does not cut a hole in the asphalt.
   let roadStep = 0;
-  for (const r of roads)
+  for (const r of surfaceRoads)
     for (let i = 0; i < r.pts.length - 1; i++) {
       const a = r.pts[i],
         b = r.pts[i + 1],
-        len = Math.hypot(b.x - a.x, b.z - a.z),
-        n = Math.ceil(len / 40),
-        alongX = Math.abs(b.x - a.x) > Math.abs(b.z - a.z),
+        alongX = a.z === b.z,
+        across = alongX ? a.z : a.x,
+        lo = Math.min(alongX ? a.x : a.z, alongX ? b.x : b.z),
+        hi = Math.max(alongX ? a.x : a.z, alongX ? b.x : b.z),
         wide = Math.max(8, r.width);
-      for (let k = 0; k < n; k++) {
-        const x = a.x + ((b.x - a.x) * (k + 0.5)) / n,
-          z = a.z + ((b.z - a.z) * (k + 0.5)) / n;
-        if (!landContains(x, z, alongX ? 40 : 12, alongX ? 12 : 40)) continue;
-        flat(alongX ? len / n + 0.5 : wide, alongX ? wide : len / n + 0.5, C.asphalt, x, 4.5, z);
-        if (quality.light) continue;
-        flat(alongX ? 14 : 0.5, alongX ? 0.5 : 14, C.stripe, x, 4.56, z, 0, true);
-        const side = roadStep++ % 2 ? 1 : -1,
-          tx = x + (alongX ? 0 : side * (wide / 2 + 5)),
-          tz = z + (alongX ? side * (wide / 2 + 5) : 0);
-        if (
-          landContains(tx, tz, 8, 8) &&
-          free(tx, tz, 3) &&
-          !landmarkClear(tx, tz, 3) &&
-          !bridgeNear(tx, tz, 0)
-        ) {
-          tree(tx, tz, 0.9 + rnd() * 0.3);
-          claim(tx, tz, 3);
+      const intervals = [];
+      for (const l of land) {
+        if (l.kind === 'pillar') continue;
+        const acrossMin = alongX ? l.z0 : l.x0,
+          acrossMax = alongX ? l.z1 : l.x1;
+        if (across - wide / 2 < acrossMin || across + wide / 2 > acrossMax) continue;
+        const from = Math.max(lo, alongX ? l.x0 : l.z0),
+          to = Math.min(hi, alongX ? l.x1 : l.z1);
+        if (to > from) intervals.push([from, to]);
+      }
+      intervals.sort(([a], [b]) => a - b);
+      const merged = [];
+      for (const [from, to] of intervals) {
+        const last = merged.at(-1);
+        if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+        else merged.push([from, to]);
+      }
+      for (const [from, to] of merged) {
+        const count = Math.ceil((to - from) / 40);
+        for (let k = 0; k < count; k++) {
+          const start = from + ((to - from) * k) / count,
+            end = from + ((to - from) * (k + 1)) / count,
+            center = (start + end) / 2,
+            x = alongX ? center : across,
+            z = alongX ? across : center;
+          const point = (along, side) =>
+            WARP.forward(alongX ? along : across + side, alongX ? across + side : along);
+          const p = [
+            point(start, -wide / 2),
+            point(start, wide / 2),
+            point(end, wide / 2),
+            point(end, -wide / 2),
+          ];
+          const order = alongX ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2];
+          const world = WARP.forward(x, z);
+          tileFor(world.x, world.z, false).addTriangles(
+            order.flatMap((i) => [p[i].x, 4.5, p[i].z]),
+            [0, 1, 0],
+            C.asphalt,
+          );
+          stats.parts++;
+          if (quality.light) continue;
+          const dash = Math.min(14, (end - start) * 0.45);
+          flat(alongX ? dash : 0.5, alongX ? 0.5 : dash, C.stripe, x, 4.56, z);
+          const side = roadStep++ % 2 ? 1 : -1,
+            tx = x + (alongX ? 0 : side * (wide / 2 + 5)),
+            tz = z + (alongX ? side * (wide / 2 + 5) : 0);
+          if (landContains(tx, tz, 8, 8) && open(tx, tz, 3)) {
+            tree(tx, tz, 0.9 + rnd() * 0.3);
+            claim(tx, tz, 3);
+          }
         }
       }
     }
@@ -1170,7 +1312,8 @@ export function createHarborScenery(scene, quality = { light: false }) {
           }
         } else if (what < 0.52) {
           const [x, z] = P(rnd() * 8 - 4, 18);
-          if (fits(x, z, 14, 5, 6)) {
+          if (fits(x, z, 16, 8, 8)) {
+            flat(alongX ? 16 : 8, alongX ? 8 : 16, C.asphalt, x, 4.21, z);
             truckParts(x, z, rot + Math.PI / 2, pick(palette));
             claim(x, z, 6);
           }

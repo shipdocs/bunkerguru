@@ -723,15 +723,23 @@ body.bridgeView .harborBar:not(:hover) {
       padding 0.25s;
   }
   .mission:not(:hover),
-  .harborBar:not(:hover),
   .chart:not(:hover):not(.expanded),
-  .view:not(:hover),
   .location:not(:hover) {
-    opacity: 0.62;
+    opacity: 0.94;
   }
-  body.underway .mission:not(:hover),
+  .harborBar:not(:hover),
+  .view:not(:hover) {
+    opacity: 0.82;
+  }
+  body.underway .mission:not(:hover) {
+    opacity: 0.89;
+  }
   body.underway .harborBar:not(:hover) {
-    opacity: 0.55;
+    opacity: 0.76;
+  }
+  .mission:not(:hover),
+  .harborBar:not(:hover) {
+    background: linear-gradient(135deg, #102d39eb, #101f2cea);
   }
   .chart {
     right: 16px;

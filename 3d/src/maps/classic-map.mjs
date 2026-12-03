@@ -4,6 +4,7 @@
 // Exactly as in the 2D game, K enlarges the world while ships keep their size and
 // berths, terminals and waiting places stay against their quay.
 import { createWarp, warpParams } from './warp.mjs';
+import { amsterdamLabels, amsterdamRoads, cutAmsterdamInlets } from './amsterdam-layout.mjs';
 const SCALE = 2, // pixels per metre in the 2D game
   SH = 52; // seagoing ship beam in pixels (26 m)
 const COLS = ['#e67e22', '#27ae60', '#2980b9', '#e74c3c', '#f1c40f'];
@@ -141,10 +142,17 @@ export function buildClassic(def) {
     M = (px) => px / SCALE;
   const heading = (hdgOff) => hdgOff + Math.PI / 2; // 2D canvas angle → 3D heading
   const rect = (o) => ({ x0: X(o.s0), x1: X(o.s1), z0: Z(o.n0), z1: Z(o.n1) });
-  const land = m.land.map((l) => {
+  let land = m.land.map((l) => {
     const b = bounds(l.poly);
     return { ...rect(b), kind: l.kind || 'north', label: l.label, col: l.col };
   });
+  if (def.id === 'amsterdam') {
+    land = cutAmsterdamInlets(
+      land,
+      (s) => X(s * K),
+      (n) => Z(n * K),
+    );
+  }
   const bridges = (m.bridges || []).map((br) => ({
     name: br.name,
     x: X(br.s),
@@ -304,6 +312,12 @@ export function buildClassic(def) {
     pts: r.pts.map(([s, n]) => ({ x: X(s), z: Z(n) })),
     width: M(r.w * 2),
   }));
+  if (def.id === 'amsterdam') {
+    for (const { pts, width } of amsterdamRoads)
+      roads.push({ pts: pts.map(([s, n]) => ({ x: X(s * K), z: Z(n * K) })), width });
+    for (const { s, n, text, size } of amsterdamLabels)
+      labels.push({ x: X(s * K), z: Z(n * K), text, size });
+  }
   // Decoration from the 2D map: placed only on land, scaled like the 2D game.
   const decor = [];
   let seed = 3;

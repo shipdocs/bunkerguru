@@ -1,10 +1,12 @@
 import * as T from '../../vendor/three.js';
 import { clamp } from '../game/simulation.mjs';
 import { profileOf } from '../game/ship-profile.mjs';
+import { nearestQuay } from '../maps/index.mjs';
 import { labelView } from './primitives.mjs';
 import {
   cameraPose,
   followYaw,
+  followFraming,
   nextCamera,
   CAMERA_LABELS,
   BRIDGE_LOOKS,
@@ -24,6 +26,9 @@ export function createCameraController({ $, camera, zoomLimits, state: s, toast,
   // on top of it (drag), and binoculars (wheel = field of view).
   const bridge = { look: 0, yaw: 0, pitch: -0.04, fov: 55, eye: null };
   const focus = new T.Vector3(s.x, 0, s.z);
+  let frameTarget = followFraming(s, nearestQuay(s.x, s.z)),
+    quayTimer = 0;
+  const framing = { ...frameTarget };
   function cameraLabel() {
     const label = cameraMode === 'bridge' ? BRIDGE_LOOKS[bridge.look] : CAMERA_LABELS[cameraMode];
     $('cam').innerHTML = '◈ <span>' + label + '</span>';
@@ -46,6 +51,10 @@ export function createCameraController({ $, camera, zoomLimits, state: s, toast,
       camera.up.set(0, 1, 0);
       camera.fov = FOV;
       camera.updateProjectionMatrix();
+    }
+    if (was === 'follow' && mode === 'free') {
+      yaw += framing.angle;
+      elevation = framing.elevation;
     }
     cameraLabel();
   }
@@ -101,9 +110,8 @@ export function createCameraController({ $, camera, zoomLimits, state: s, toast,
       return;
     }
     if (cameraMode !== 'free') {
-      elevation = cameraMode === 'follow' ? 0.48 : 1.35;
-      cameraMode = 'free';
-      cameraLabel();
+      if (cameraMode === 'top') elevation = 1.35;
+      setMode('free');
     }
     yaw -= dx * 0.006;
     elevation = clamp(elevation + dy * 0.004, 0.25, 1.35);
@@ -113,7 +121,7 @@ export function createCameraController({ $, camera, zoomLimits, state: s, toast,
     e.preventDefault();
     zoom(Math.exp(e.deltaY * 0.001));
   };
-  const initialPose = cameraPose(s, cameraMode, yaw, elevation, distance);
+  const initialPose = cameraPose(s, cameraMode, yaw, elevation, distance, framing);
   camera.position.set(initialPose.position.x, initialPose.position.y, initialPose.position.z);
   focus.set(initialPose.focus.x, 0, initialPose.focus.z);
   camera.lookAt(focus);
@@ -154,7 +162,17 @@ export function createCameraController({ $, camera, zoomLimits, state: s, toast,
     lookRight: () => look(1),
     update(s, dt) {
       if (cameraMode === 'bridge' && boat) return updateBridge(s, dt);
-      if (cameraMode === 'follow') yaw = followYaw(yaw, s.h, dt);
+      if (cameraMode === 'follow') {
+        yaw = followYaw(yaw, s.h, dt);
+        quayTimer -= dt;
+        if (quayTimer <= 0) {
+          frameTarget = followFraming(s, nearestQuay(s.x, s.z));
+          quayTimer = 0.25;
+        }
+        const blend = 1 - Math.exp(-dt * 1.5);
+        framing.angle += (frameTarget.angle - framing.angle) * blend;
+        framing.elevation += (frameTarget.elevation - framing.elevation) * blend;
+      }
       // Auto-zoom (setting, on by default) in the follow camera only; it eases over a
       // few seconds so a burst of speed does not make the view pump.
       const want =
@@ -165,7 +183,7 @@ export function createCameraController({ $, camera, zoomLimits, state: s, toast,
         cameraMode === 'follow'
           ? clamp(distance * zoomFactor, zoomLimits.min, zoomLimits.max)
           : distance;
-      const pose = cameraPose(s, cameraMode, yaw, elevation, d);
+      const pose = cameraPose(s, cameraMode, yaw, elevation, d, framing);
       focus.lerp(new T.Vector3(pose.focus.x, pose.focus.y, pose.focus.z), 1 - Math.exp(-dt * 4));
       const desired = new T.Vector3(pose.position.x, pose.position.y, pose.position.z);
       camera.position.lerp(desired, 1 - Math.exp(-dt * 5));
