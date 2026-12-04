@@ -248,7 +248,10 @@ test('scene builds finite geometry and UI supports start, delivery, office, upgr
       for (const v of a.array) assert(Number.isFinite(v));
     }
   });
-  assert(count < 900, 'scene should batch decorative meshes: ' + count);
+  // Decor hoort in één mesh te zitten; losse meshes zijn de uitzondering. Elk schip
+  // kost er drie: de romp in één tekenbeurt plus twee navigatielichten, die los
+  // blijven omdat ze gloeien. De grens groeit dus mee met de drukte op de kaart.
+  assert(count < 940, 'scene should batch decorative meshes: ' + count);
   assert(vertices > 10000);
   $('graphics').click();
   assert.equal($('graphics').textContent, 'Beeld: zuinig');

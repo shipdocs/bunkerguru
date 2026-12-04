@@ -59,6 +59,11 @@ MAPS.push({
       ],
       traffic: [
         { name: 'MV TRAAG', col: '#16a085', s: 4500, n: -60, v: -3.5, len: 280 },
+    // Sinds de nieuwe zeesluis komt een tanker van deze maat tot in de Petroleumhaven.
+    { name: 'MT NOORDZEE', col: '#7b2f24', s: 2800, n: -60, v: -3.0, len: 666 },
+    // Havendienst op het Noordzeekanaal.
+    { name: 'WATERTAXI A', col: '#f1c40f', s: 900, n: 80, v: 7.0, len: 28, beam: 4 },
+    { name: 'PATROUILLE', col: '#1f3a5f', s: 3600, n: -85, v: -6.5, len: 40, beam: 5.5 },
         { name: 'MS IJMOND', col: '#d35400', s: -200, n: 50, v: 3.0, len: 320 },
         { name: 'MV DRUK', col: '#7f8c8d', s: 1500, n: -60, v: -3.0, len: 200 },
         { name: 'SLB TITAN', col: '#2c3e50', s: 1200, n: 900, v: -4.5, len: 90, axis: 'n', nMin: RH + 100, nMax: 1050 },

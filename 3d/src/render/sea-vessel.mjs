@@ -8,7 +8,7 @@ import { loftBand, stationsBetween } from './hull-loft.mjs';
 // Frame: boeg naar −z, bakboord naar −x, waterlijn op y = 0, meters (VESSEL_RULES.md).
 // De romp komt uit spanten (hull-loft.mjs): een rode bodem, een zwarte boottopping, het
 // bovenwaterschip in de rederijkleur. batchVessel() voegt het daarna tot één mesh samen.
-export const SEA_TYPES = ['container', 'bulk', 'tanker', 'coaster', 'ferry', 'tug'];
+export const SEA_TYPES = ['container', 'bulk', 'tanker', 'coaster', 'ferry', 'tug', 'launch'];
 export const SEA_LABELS = {
   container: 'CONTAINERSCHIP',
   bulk: 'BULK CARRIER',
@@ -16,6 +16,7 @@ export const SEA_LABELS = {
   coaster: 'KUSTVAARDER',
   ferry: 'PASSAGIERSSCHIP',
   tug: 'SLEEPBOOT',
+  launch: 'HAVENDIENST',
 };
 // Rompvorm per type. fb (holte) en draft (zichtbare diepgang) zijn maten van de breedte;
 // pBow/pStern zeggen waar het voor- en achterschip begint te versmallen, bowPow hoe vol
@@ -29,6 +30,7 @@ export const HULLS = Object.freeze({
   coaster:   { fb: 0.34, draft: 0.22, pBow: 0.56, pStern: 0.70, bowPow: 0.56, transom: 0.60, e0: 4.5, e1: 1.6, sheer: 0.022, flare: 0.15, rake: 0.045 },
   ferry:     { fb: 0.28, draft: 0.18, pBow: 0.48, pStern: 0.64, bowPow: 0.80, transom: 0.52, e0: 3.2, e1: 1.4, sheer: 0.016, flare: 0.18, rake: 0.060 },
   tug:       { fb: 0.40, draft: 0.30, pBow: 0.40, pStern: 0.56, bowPow: 0.95, transom: 0.80, e0: 3.0, e1: 1.5, sheer: 0.030, flare: 0.24, rake: 0.050 },
+  launch:    { fb: 0.34, draft: 0.16, pBow: 0.34, pStern: 0.62, bowPow: 1.10, transom: 0.88, e0: 2.6, e1: 1.3, sheer: 0.026, flare: 0.26, rake: 0.090 },
 });
 // Schepen die op de kaarten containers varen; de rest leidt zich af uit naam en maat.
 const CONTAINER_SHIPS = new Set([
@@ -51,14 +53,23 @@ export function seaTypeOf({
   shuttle = false,
 } = {}) {
   const n = String(name).toUpperCase();
+  // Havendienst: watertaxi, loodsboot, roeiersboot, patrouille. De naam gaat voor de
+  // maat, want zo'n bootje pendelt net als een sleper heen en weer over het water en
+  // zou anders aan die beweging voor een sleper worden aangezien.
+  if (/WATERTAXI|LOODS|ROEIER|RPA|PATROUILLE|HAVENDIENST/.test(n)) return 'launch';
   if (tug || /\b(SLB|SLEEP|ASSIST|DUW)\b/.test(n)) return 'tug';
-  if (shuttle || /SPIDO|RONDVAART|WATERTAXI|VEERBOOT|FERRY/.test(n)) return 'ferry';
+  // Alles onder de 25 meter vaart in de haven, niet op zee.
+  if (length < 25) return 'launch';
+  if (shuttle || /SPIDO|RONDVAART|VEERBOOT|FERRY/.test(n)) return 'ferry';
   // Kort en gedrongen vaart niet op zee: dat is een havensleper.
   if (length < 45 && beam > length * 0.22) return 'tug';
   // Een Rijnschip is hooguit een meter of vijftien breed; zeeschepen beginnen daarboven.
   if (beam < 16 && length > 45) return 'coaster'; // binnenvaart
   if (/^MT /.test(n)) return 'tanker';
   if (CONTAINER_SHIPS.has(n)) return 'container';
+  // Boven de 300 meter vaart er in de Rotterdamse haven niets anders dan containers
+  // en ruwe olie, en de olie heet MT: wat overblijft is een containerreus.
+  if (length >= 300) return 'container';
   return length < 150 ? 'coaster' : 'bulk';
 }
 const shade = (hex, f) => {
@@ -90,7 +101,10 @@ export function liveryOf(color = '#7a8b92', type = 'bulk') {
 // De romplijnen: halve breedte op dekhoogte en op de waterlijn, en de dekhoogte zelf.
 function hullLines(L, B, s) {
   const hB = B / 2,
-    FB = B * s.fb,
+    // Holte en diepgang zijn maten van de breedte, maar die regel loopt stuk bij een
+    // reus: 61 m breed zou 24 m vrijboord geven, en dan steekt de romp boven zijn eigen
+    // containers uit. Boven de 250 m gaat de lengte meetellen, zoals in het echt.
+    FB = Math.min(B * s.fb, 7 + L * 0.03),
     DR = B * s.draft;
   const half = (z, bowTip, sternTip) => {
     const t = z / (L / 2),
@@ -168,7 +182,9 @@ export function buildSeaVessel(prims, options = {}) {
     }
     return p;
   }, C.under);
-  const BOOT = Math.max(0.35, B * 0.035); // boottopping
+  // Boottopping: een band van een paar tiental centimeter, maar nooit een kwart van
+  // de holte, anders draagt een bootje van 12 meter een zwarte rok.
+  const BOOT = Math.min(FB * 0.17, Math.max(0.18, B * 0.035));
   for (const k of [-1, 1])
     band((z) => {
       const v = side(z);
@@ -214,29 +230,33 @@ export function buildSeaVessel(prims, options = {}) {
       ];
     }, C.rail);
   // ---- Bak: ankerlier, ankers in hun kluis, bolders, voormast ----
-  const zF = -0.44 * L,
-    vF = side(zF),
-    yF = vF.yd;
-  box(B * 0.5, Math.max(0.6, B * 0.04), L * 0.07, C.deck, 0, yF + 0.3, -0.45 * L, g);
-  box(B * 0.14, B * 0.05, B * 0.1, C.dark, 0, yF + 0.9, zF, g);
-  for (const k of [-1, 1]) {
-    const w = cyl(B * 0.035, B * 0.05, C.steel, k * B * 0.1, yF + 0.9, zF, g);
-    w.rotation.z = Math.PI / 2;
-    box(
-      0.2,
-      B * 0.1,
-      B * 0.11,
-      C.dark,
-      k * (side(-0.46 * L).at(FB * 0.55) + 0.1),
-      FB * 0.55,
-      -0.46 * L,
-      g,
-    );
-    cyl(B * 0.018, B * 0.05, C.dark, k * B * 0.17, yF + 0.6, -0.41 * L, g);
+  // Een havendienstbootje heeft dat allemaal niet: geen ankerlier op een watertaxi.
+  if (type !== 'launch') forecastle();
+  function forecastle() {
+    const zF = -0.44 * L,
+      vF = side(zF),
+      yF = vF.yd;
+    box(B * 0.5, Math.max(0.6, B * 0.04), L * 0.07, C.deck, 0, yF + 0.3, -0.45 * L, g);
+    box(B * 0.14, B * 0.05, B * 0.1, C.dark, 0, yF + 0.9, zF, g);
+    for (const k of [-1, 1]) {
+      const w = cyl(B * 0.035, B * 0.05, C.steel, k * B * 0.1, yF + 0.9, zF, g);
+      w.rotation.z = Math.PI / 2;
+      box(
+        0.2,
+        B * 0.1,
+        B * 0.11,
+        C.dark,
+        k * (side(-0.46 * L).at(FB * 0.55) + 0.1),
+        FB * 0.55,
+        -0.46 * L,
+        g,
+      );
+      cyl(B * 0.018, B * 0.05, C.dark, k * B * 0.17, yF + 0.6, -0.41 * L, g);
+    }
+    const mastH = Math.max(5, B * 0.42);
+    cyl(Math.max(0.12, B * 0.012), mastH, C.trim, 0, yF + mastH / 2 + 0.4, -0.4 * L, g);
+    box(B * 0.2, 0.12, 0.12, C.trim, 0, yF + mastH * 0.85, -0.4 * L, g);
   }
-  const mastH = Math.max(5, B * 0.42);
-  cyl(Math.max(0.12, B * 0.012), mastH, C.trim, 0, yF + mastH / 2 + 0.4, -0.4 * L, g);
-  box(B * 0.2, 0.12, 0.12, C.trim, 0, yF + mastH * 0.85, -0.4 * L, g);
   // ---- Opbouw, schoorsteen en de dekinrichting per type ----
   const house = (zc, decks, widthFactor, lift = 0, depth = L * 0.085) => {
     const v = side(zc),
@@ -312,7 +332,10 @@ export function buildSeaVessel(prims, options = {}) {
       // stuwplan; hoe hoog een stapel wordt, hangt verder van de bay af.
       const z0 = -0.4 * L,
         z1 = 0.24 * L,
-        bays = Math.max(1, Math.floor((z1 - z0) / 12.6));
+        bays = Math.max(1, Math.floor((z1 - z0) / 12.6)),
+        // Hoeveel blokken één stapel mag kosten: het totaal moet onder het budget
+        // blijven dat een telefoon aankan, hoe lang het schip ook is.
+        slices = Math.max(1, Math.min(6, Math.floor(600 / (bays * Math.max(1, (B * 0.9) / 2.6)))));
       const box20 = ['#9a4a40', '#4f6b80', '#a8854e', '#9ea49a', '#54736a', '#7b5570'];
       for (let bay = 0; bay < bays; bay++) {
         const z = z0 + 6.3 + ((z1 - z0 - 12.6) * bay) / Math.max(1, bays - 1),
@@ -325,18 +348,30 @@ export function buildSeaVessel(prims, options = {}) {
         for (let row = 0; row < rows; row++) {
           const x = (row - (rows - 1) / 2) * 2.6,
             mid = 1 - Math.abs(row - (rows - 1) / 2) / Math.max(1, (rows - 1) / 2),
-            tiers = Math.max(2, Math.round(2 + mid * 3 + ((bay * 5 + row) % 3) - 1));
-          for (let t = 0; t < tiers; t++)
+            // Hoe breder het schip, hoe hoger het stuwplan: een feeder stapelt er drie,
+            // een reus zeven. Midscheeps gaat de stapel hoger dan langs de zijde.
+            tiers = Math.max(
+              2,
+              Math.round(1 + Math.min(4, B / 16) + mid * 3 + ((bay * 5 + row) % 3) - 1),
+            ),
+            n = Math.max(1, Math.min(slices, tiers));
+          // De stapel in n blokken: op een feeder is dat elke container apart, op een
+          // reus van 400 m één blok per stapel. Op die afstand telt alleen dat de
+          // stapels van elkaar verschillen in hoogte en kleur, niet hoe ze gesjord zijn.
+          for (let j = 0; j < n; j++) {
+            const t0 = Math.round((tiers * j) / n),
+              t1 = Math.round((tiers * (j + 1)) / n);
             box(
               2.44,
-              2.5,
+              2.5 + (t1 - t0 - 1) * 2.62,
               12.1,
-              box20[(bay * 3 + row + t * 2) % box20.length],
+              box20[(bay * 3 + row + t1 * 2) % box20.length],
               x,
-              v.yd + 1.9 + t * 2.62,
+              v.yd + 1.9 + t0 * 2.62 + ((t1 - t0 - 1) * 2.62) / 2,
               z,
               g,
             );
+          }
         }
         // Lashing bridge: de stalen brug tussen twee bays waar de sjorstangen op staan.
         if (bay % 3 === 2 && detail)
@@ -570,6 +605,42 @@ export function buildSeaVessel(prims, options = {}) {
       }, C.dark);
       box(B * 0.46, B * 0.3, 0.6, C.dark, 0, side(-0.46 * L).yd - B * 0.1, -0.485 * L, g);
     },
+    launch() {
+      // Havendienst: watertaxi, loodsboot, roeiersboot. Een lage stuurhut voorop met
+      // rondomramen, een open werkdek achter, en een stootrand over de volle lengte,
+      // want dit bootje ligt de hele dag tegen andermans huid aan.
+      const zc = -0.12 * L,
+        v = side(zc),
+        step = Math.max(1.4, B * 0.5),
+        w = Math.min(B * 0.82, v.hd * 1.8);
+      box(w, step, L * 0.34, C.house, 0, v.yd + step / 2, zc, g);
+      box(w * 0.9, step * 0.5, 0.1, C.glass, 0, v.yd + step * 0.62, zc - L * 0.172, g);
+      box(w * 0.9, step * 0.42, 0.1, C.glass, 0, v.yd + step * 0.58, zc + L * 0.172, g);
+      for (const k of [-1, 1])
+        box(0.1, step * 0.5, L * 0.3, C.glass, k * (w / 2 + 0.05), v.yd + step * 0.62, zc, g);
+      box(w * 1.06, 0.14, L * 0.37, C.trim, 0, v.yd + step, zc, g);
+      // Open werkdek met een reling eromheen.
+      for (const k of [-1, 1])
+        for (let z = 0.08 * L; z < 0.46 * L; z += Math.max(1, L * 0.07))
+          box(0.08, Math.max(0.5, B * 0.14), 0.08, C.rail, k * v.hd * 0.86, v.yd + B * 0.07, z, g);
+      // Stootrand rondom: het enige wat een havenbootje echt nodig heeft.
+      for (const k of [-1, 1])
+        band((z) => {
+          const u = side(z),
+            y = u.yd - Math.max(0.18, B * 0.09),
+            r = Math.max(0.12, B * 0.07);
+          return [
+            [k * u.at(y - r), y - r, z],
+            [k * (u.at(y) + r), y, z],
+            [k * u.at(y + r), y + r, z],
+          ];
+        }, C.dark);
+      // Een lage mast met het toplicht, en een zwaailicht op de hut.
+      const m = v.yd + step + 0.1;
+      cyl(0.07, Math.max(1.2, B * 0.5), C.trim, 0, m + B * 0.25, zc + L * 0.1, g);
+      g.userData.mastHeight = m + B * 0.5;
+      g.userData.mastZ = zc + L * 0.1;
+    },
   };
   deckCargo[type]();
   mooringGear();
@@ -582,7 +653,7 @@ export function buildSeaVessel(prims, options = {}) {
       emissiveIntensity: 1.5,
     });
     mesh(
-      new T.SphereGeometry(Math.max(0.2, B * 0.012), 8, 6),
+      new T.SphereGeometry(Math.max(0.08, Math.min(B * 0.012, L * 0.006)), 8, 6),
       m,
       k * B * 0.48,
       navY,

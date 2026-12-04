@@ -85,6 +85,12 @@ MAPS.push({
       ],
       traffic: [
         { name: 'MV TRAAG', col: '#16a085', s: 4800, n: -65, v: -4.0, len: 300 },
+    // Een containerreus van 400 m op weg naar zee: de maat die hier echt vaart.
+    { name: 'MSC ROTTERDAM', col: '#1b5e86', s: 3000, n: -65, v: -3.2, len: 800 },
+    // Havendienst op de Nieuwe Waterweg: loods, roeiers, patrouille.
+    { name: 'LOODSBOOT 12', col: '#e8e4d8', s: 200, n: 90, v: 7.5, len: 36, beam: 5 },
+    { name: 'ROEIERSBOOT', col: '#2f7a4e', s: 2600, n: -100, v: -6.0, len: 28, beam: 4 },
+    { name: 'RPA 8', col: '#1f3a5f', s: 4200, n: 85, v: 6.5, len: 44, beam: 6 },
         { name: 'MT HAAST', col: '#d35400', s: -600, n: 55, v: 3.2, len: 240 },
         { name: 'MV DRUK', col: '#7f8c8d', s: 1200, n: -65, v: -3.0, len: 200 },
         { name: 'SLB BUTS', col: '#2c3e50', s: 3800, n: 700, v: -5.0, len: 90, axis: 'n', nMin: RH + 100, nMax: 950 },
