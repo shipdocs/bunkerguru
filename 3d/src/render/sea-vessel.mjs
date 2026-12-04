@@ -1,6 +1,6 @@
 import * as T from '../../vendor/three.js';
 import { loftBand, stationsBetween } from './hull-loft.mjs';
-// De zeevaart en de havenvaart: zes scheepstypen, elk met een eigen romp en een eigen
+// De zeevaart en de havenvaart: zeven scheepstypen, elk met een eigen romp en een eigen
 // dek, gebouwd uit de lengte en de breedte die de kaart opgeeft. Hergebruik gaat via de
 // kleur: de kaart geeft de rederijkleur, en liveryOf() leidt daar het hele kleurschema
 // van af, zodat hetzelfde model er als een ander schip uitziet.
