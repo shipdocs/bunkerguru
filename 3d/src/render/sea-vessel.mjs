@@ -22,15 +22,19 @@ export const SEA_LABELS = {
 // pBow/pStern zeggen waar het voor- en achterschip begint te versmallen, bowPow hoe vol
 // de boeg blijft, transom hoe breed de spiegel is, e0/e1 hoe kastvormig de spanten staan
 // (midscheeps vol, bij de uiteinden een V), rake hoeveel de steven vooruit steekt.
+// counter is de open kont: vanaf pCounter loopt de bodem naar achteren op en komt bij
+// de spiegel boven water uit, zodat de kont over het water hangt en de schroef er vrij
+// onder draait. De waarde is hoe hoog de spiegel boven water hangt, als deel van de
+// holte. 0 = dicht: een havensleper en een watertaxi houden hun hiel tot achteraan.
 // prettier-ignore
 export const HULLS = Object.freeze({
-  container: { fb: 0.40, draft: 0.24, pBow: 0.54, pStern: 0.74, bowPow: 0.60, transom: 0.74, e0: 6.0, e1: 1.6, sheer: 0.018, flare: 0.16, rake: 0.050 },
-  bulk:      { fb: 0.36, draft: 0.26, pBow: 0.60, pStern: 0.76, bowPow: 0.44, transom: 0.70, e0: 8.0, e1: 1.9, sheer: 0.014, flare: 0.10, rake: 0.035 },
-  tanker:    { fb: 0.30, draft: 0.27, pBow: 0.62, pStern: 0.77, bowPow: 0.42, transom: 0.66, e0: 8.0, e1: 2.0, sheer: 0.012, flare: 0.08, rake: 0.030 },
-  coaster:   { fb: 0.34, draft: 0.22, pBow: 0.56, pStern: 0.70, bowPow: 0.56, transom: 0.60, e0: 4.5, e1: 1.6, sheer: 0.022, flare: 0.15, rake: 0.045 },
-  ferry:     { fb: 0.28, draft: 0.18, pBow: 0.48, pStern: 0.64, bowPow: 0.80, transom: 0.52, e0: 3.2, e1: 1.4, sheer: 0.016, flare: 0.18, rake: 0.060 },
-  tug:       { fb: 0.40, draft: 0.30, pBow: 0.40, pStern: 0.56, bowPow: 0.95, transom: 0.80, e0: 3.0, e1: 1.5, sheer: 0.030, flare: 0.24, rake: 0.050 },
-  launch:    { fb: 0.34, draft: 0.16, pBow: 0.34, pStern: 0.62, bowPow: 1.10, transom: 0.88, e0: 2.6, e1: 1.3, sheer: 0.026, flare: 0.26, rake: 0.090 },
+  container: { fb: 0.40, draft: 0.24, pBow: 0.54, pStern: 0.74, bowPow: 0.60, transom: 0.74, e0: 6.0, e1: 1.6, sheer: 0.018, flare: 0.16, rake: 0.050, pCounter: 0.66, counter: 0.28 },
+  bulk:      { fb: 0.36, draft: 0.26, pBow: 0.60, pStern: 0.76, bowPow: 0.44, transom: 0.70, e0: 8.0, e1: 1.9, sheer: 0.014, flare: 0.10, rake: 0.035, pCounter: 0.68, counter: 0.26 },
+  tanker:    { fb: 0.30, draft: 0.27, pBow: 0.62, pStern: 0.77, bowPow: 0.42, transom: 0.66, e0: 8.0, e1: 2.0, sheer: 0.012, flare: 0.08, rake: 0.030, pCounter: 0.68, counter: 0.26 },
+  coaster:   { fb: 0.34, draft: 0.22, pBow: 0.56, pStern: 0.70, bowPow: 0.56, transom: 0.60, e0: 4.5, e1: 1.6, sheer: 0.022, flare: 0.15, rake: 0.045, pCounter: 0.66, counter: 0.30 },
+  ferry:     { fb: 0.28, draft: 0.18, pBow: 0.48, pStern: 0.64, bowPow: 0.80, transom: 0.52, e0: 3.2, e1: 1.4, sheer: 0.016, flare: 0.18, rake: 0.060, pCounter: 0.68, counter: 0.34 },
+  tug:       { fb: 0.40, draft: 0.30, pBow: 0.40, pStern: 0.56, bowPow: 0.95, transom: 0.80, e0: 3.0, e1: 1.5, sheer: 0.030, flare: 0.24, rake: 0.050, pCounter: 1.00, counter: 0.00 },
+  launch:    { fb: 0.34, draft: 0.16, pBow: 0.34, pStern: 0.62, bowPow: 1.10, transom: 0.88, e0: 2.6, e1: 1.3, sheer: 0.026, flare: 0.26, rake: 0.090, pCounter: 1.00, counter: 0.00 },
 });
 // Schepen die op de kaarten containers varen; de rest leidt zich af uit naam en maat.
 const CONTAINER_SHIPS = new Set([
@@ -122,6 +126,15 @@ function hullLines(L, B, s) {
   };
   const deckHalf = (z) => half(z, -L / 2, L / 2),
     waterHalf = (z) => half(z, -L / 2 + L * s.rake, L / 2 - L * 0.012);
+  // Open kont: achter pCounter loopt de bodem op en komt bij de spiegel boven water
+  // uit, zodat de kont over het water hangt en je er onderdoor kijkt. keelY is het
+  // laagste punt van het spant; voor een sleper en een watertaxi blijft dat -DR.
+  const keelY = (z) => {
+    const t = z / (L / 2);
+    if (s.pCounter >= 1 || t <= s.pCounter) return -DR;
+    const u = Math.min(1, (t - s.pCounter) / (1 - s.pCounter));
+    return -DR + (DR + s.counter * FB) * Math.pow(u, 1.3);
+  };
   // Zeeg: het dek loopt op naar de boeg en een beetje naar achteren.
   const deckY = (z) =>
     FB +
@@ -135,23 +148,37 @@ function hullLines(L, B, s) {
     const yd = deckY(z),
       hd = deckHalf(z),
       hw = waterHalf(z),
+      y0 = keelY(z),
       f = fine(z);
+    // Onder de kim bestaat het spant niet: elke hoogte wordt eerst tegen de kiel
+    // geklemd. Waar de kiel boven water ligt (de open kont) valt het hele
+    // onderwaterdeel daarmee vanzelf weg.
+    const cl = (y) => Math.max(y, y0);
     return {
       yd,
       hd,
       hw,
+      y0,
       f,
+      cl,
       // boven water: van de waterlijn uitvallend naar de dekrand
-      at: (y) => hw + (hd - hw) * Math.max(0, Math.min(1, y / yd)),
-      // onder water: een superellips, kastvormig midscheeps en een V bij de uiteinden
-      below: (y) => {
-        const e = s.e0 + (s.e1 - s.e0) * f,
-          k = Math.min(1, Math.max(0, -y) / DR);
-        return hw * Math.pow(Math.max(0, 1 - Math.pow(k, e)), 1 / e);
+      at: (y) => {
+        const yy = cl(y);
+        if (yy >= 0) return hw + (hd - hw) * Math.max(0, Math.min(1, yy / yd));
+        return below(yy);
       },
+      // onder water: een superellips, kastvormig midscheeps en een V bij de uiteinden
+      below,
     };
+    function below(y) {
+      const yy = cl(y);
+      if (yy >= 0) return hw + (hd - hw) * Math.max(0, Math.min(1, yy / yd));
+      const e = s.e0 + (s.e1 - s.e0) * f,
+        k = Math.min(1, -yy / -y0);
+      return hw * Math.pow(Math.max(0, 1 - Math.pow(k, e)), 1 / e);
+    }
   };
-  return { side, deckY, FB, DR, hB };
+  return { side, deckY, keelY, FB, DR, hB };
 }
 export function buildSeaVessel(prims, options = {}) {
   const { mesh, box, cyl, beam } = prims;
@@ -163,7 +190,7 @@ export function buildSeaVessel(prims, options = {}) {
     detail = options.detail ?? 1;
   const g = new T.Group();
   g.name = 'sea-' + type;
-  const { side, deckY, FB, DR } = hullLines(L, B, s);
+  const { side, deckY, keelY, FB, DR } = hullLines(L, B, s);
   const N = Math.max(14, Math.round((detail ? 34 : 20) * Math.min(1.6, Math.max(0.5, L / 180))));
   const stations = stationsBetween(L / 2, -L / 2, N);
   const band = (sectionAt, color) => loftBand(mesh, g, stations, sectionAt, color);
@@ -171,13 +198,14 @@ export function buildSeaVessel(prims, options = {}) {
   const UNDER = 5; // spanten onder water, genoeg voor een ronde kim
   band((z) => {
     const p = [],
-      v = side(z);
+      v = side(z),
+      yTop = Math.max(v.y0, 0); // bij de open kont ligt de kiel al boven water
     for (let i = UNDER; i >= 0; i--) {
-      const y = (-DR * i) / UNDER;
+      const y = v.y0 + ((yTop - v.y0) * (UNDER - i)) / UNDER;
       p.push([-v.below(y), y, z]);
     }
     for (let i = 1; i <= UNDER; i++) {
-      const y = (-DR * (UNDER - i)) / UNDER;
+      const y = v.y0 + ((yTop - v.y0) * (UNDER - (UNDER - i))) / UNDER;
       p.push([v.below(y), y, z]);
     }
     return p;
@@ -189,8 +217,8 @@ export function buildSeaVessel(prims, options = {}) {
     band((z) => {
       const v = side(z);
       return [
-        [k * v.below(0), 0, z],
-        [k * v.at(BOOT), BOOT, z],
+        [k * v.below(0), v.cl(0), z],
+        [k * v.at(BOOT), v.cl(BOOT), z],
       ];
     }, C.boot);
   const stripeY = (z) => deckY(z) - Math.max(0.35, B * 0.028);
@@ -198,8 +226,8 @@ export function buildSeaVessel(prims, options = {}) {
     band((z) => {
       const v = side(z);
       return [
-        [k * v.at(BOOT), BOOT, z],
-        [k * v.at(stripeY(z)), stripeY(z), z],
+        [k * v.at(BOOT), v.cl(BOOT), z],
+        [k * v.at(stripeY(z)), v.cl(stripeY(z)), z],
       ];
     }, C.hull);
   // Een lichte gang onder de dekrand: de scheepsnaam leest erop en hij breekt de romp.
@@ -207,7 +235,7 @@ export function buildSeaVessel(prims, options = {}) {
     band((z) => {
       const v = side(z);
       return [
-        [k * v.at(stripeY(z)), stripeY(z), z],
+        [k * v.at(stripeY(z)), v.cl(stripeY(z)), z],
         [k * v.hd, v.yd, z],
       ];
     }, C.stripe);
@@ -256,6 +284,47 @@ export function buildSeaVessel(prims, options = {}) {
     const mastH = Math.max(5, B * 0.42);
     cyl(Math.max(0.12, B * 0.012), mastH, C.trim, 0, yF + mastH / 2 + 0.4, -0.4 * L, g);
     box(B * 0.2, 0.12, 0.12, C.trim, 0, yF + mastH * 0.85, -0.4 * L, g);
+  }
+  // ---- Onder de open kont: hielstuk, schroef en roer ----
+  // Zonder dit kijk je door een leeg gat; in het echt hangt daar juist het werk.
+  if (s.counter > 0) stern();
+  function stern() {
+    // Waar de kiel door het water komt: daarachter hangt de kont vrij.
+    let zw = s.pCounter * (L / 2);
+    for (let i = 0; i <= 40; i++) {
+      const z = s.pCounter * (L / 2) + ((1 - s.pCounter) * (L / 2) * i) / 40;
+      if (keelY(z) < 0) zw = z;
+    }
+    const zc = zw - (L / 2 - zw) * 1.6, // het hielstuk begint ruim voor de schroef
+      t = Math.max(0.25, B * 0.02); // dikte van de plaat
+    // Hielstuk: de verticale plaat op hart schip waar de schroefas uit komt.
+    box(t, DR * 0.85, zw - zc, C.under, 0, -DR * 0.58, (zc + zw) / 2, g);
+    // Schroefas en naaf, liggend in de lengte, net voor het eind van de kiel.
+    const rp = Math.max(0.5, B * 0.075),
+      zp = zw - rp * 1.2;
+    const boss = cyl(rp * 0.42, rp * 2.2, C.dark, 0, -DR * 0.62, zp, g);
+    boss.rotation.x = Math.PI / 2;
+    // Schroef: vier platte bladen op de naaf, net genoeg om hem te herkennen.
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4,
+        bl = box(
+          rp * 1.5,
+          0.2,
+          rp * 0.55,
+          C.steel,
+          Math.sin(a) * rp * 0.8,
+          -DR * 0.62 + Math.cos(a) * rp * 0.8,
+          zp + rp * 1.1,
+          g,
+        );
+      bl.rotation.z = a;
+      bl.rotation.y = 0.45;
+    }
+    // Roer achter de schroef, onder de overhangende kont. Het blijft binnen de
+    // scheepslengte: de maat van de kaart is de lengte over alles.
+    const rud = Math.min((L / 2 - zw) * 1.1, rp * 3.2),
+      zr = Math.min(zw + rud * 0.7, 0.985 * (L / 2) - rud / 2);
+    box(t * 1.8, DR * 0.8, rud, C.under, 0, -DR * 0.55, zr, g);
   }
   // ---- Opbouw, schoorsteen en de dekinrichting per type ----
   const house = (zc, decks, widthFactor, lift = 0, depth = L * 0.085) => {

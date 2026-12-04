@@ -12,6 +12,12 @@ export function graphicsProfile(
     shadowSize: 1024,
     detailDistance: light ? 430 : 720,
     viewDistance: light ? 1600 : 2300,
+    // Op zee en op het water hangt altijd vocht in de lucht: dichtbij zie je er
+    // niets van, op afstand wordt alles vager en waziger. De dichtheid hangt aan
+    // het zicht van dit profiel, zodat de nevel precies dicht is waar de
+    // decortegels ophouden; anders zie je een rij loodsen in- en uitpoppen.
+    // 1,35 / zicht geeft daar ruim 80 % nevel.
+    fogDensity: 1.35 / (light ? 1600 : 2300),
     foamCount: light ? 32 : 64,
   };
 }
