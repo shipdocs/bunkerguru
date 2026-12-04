@@ -4,9 +4,10 @@
 // Exactly as in the 2D game, K enlarges the world while ships keep their size and
 // berths, terminals and waiting places stay against their quay.
 import { createWarp, warpParams } from './warp.mjs';
+import { seaBeam } from './ship-size.mjs';
 import { amsterdamLabels, amsterdamRoads, cutAmsterdamInlets } from './amsterdam-layout.mjs';
 const SCALE = 2, // pixels per metre in the 2D game
-  SH = 52; // seagoing ship beam in pixels (26 m)
+  SH = 52; // the beam the quays were laid out for: 26 m, in pixels
 const COLS = ['#e67e22', '#27ae60', '#2980b9', '#e74c3c', '#f1c40f'];
 const FILL = { house: 38, block: 40, tree: 32, container: 22, tank: 70 };
 
@@ -227,9 +228,10 @@ export function buildClassic(def) {
     const shipMX = alongX ? X(mid) : X(b.c),
       shipMZ = alongX ? Z(b.c) : Z(mid),
       mh = alongX ? Math.PI / 2 : 0,
-      beam = M(SH);
-    const d0 = b.c + b.side * (SH / 2 + 2),
-      d1 = b.c + b.side * (SH / 2 + 44);
+      beam = b.beam ?? seaBeam(len),
+      beamPx = beam * SCALE;
+    const d0 = b.c + b.side * (beamPx / 2 + 2),
+      d1 = b.c + b.side * (beamPx / 2 + 44);
     const zone = alongX
       ? { x0: X(b.a0 - 10), x1: X(b.a1 + 10), z0: Z(Math.min(d0, d1)), z1: Z(Math.max(d0, d1)) }
       : { x0: X(Math.min(d0, d1)), x1: X(Math.max(d0, d1)), z0: Z(b.a0 - 10), z1: Z(b.a1 + 10) };
@@ -297,7 +299,7 @@ export function buildClassic(def) {
     z: Z(t.n),
     v: t.v,
     length: M(t.len),
-    beam: t.len >= 150 ? M(SH) : t.len >= 80 ? 10 : 8,
+    beam: t.beam ?? (t.len >= 150 ? seaBeam(M(t.len)) : t.len >= 80 ? 10 : 8),
     zMin: t.nMin !== undefined ? Z(t.nMin) : null,
     zMax: t.nMax !== undefined ? Z(t.nMax) : null,
   }));

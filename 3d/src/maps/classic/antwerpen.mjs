@@ -61,7 +61,11 @@ MAPS.push({
       ],
       traffic: [
         { name: 'MV TRAAG', col: '#16a085', s: 4600, n: -80, v: -3.5, len: 320 },
-        { name: 'MSC GROOT', col: '#d35400', s: -300, n: 60, v: 3.0, len: 380 },
+        // De grootste die het Deurganckdok in gaat.
+    { name: 'MSC GROOT', col: '#d35400', s: -300, n: 60, v: 3.0, len: 600 },
+    // Havendienst op de Schelde.
+    { name: 'LOODSBOOT 4', col: '#e8e4d8', s: 1400, n: 95, v: 7.0, len: 34, beam: 5 },
+    { name: 'WATERTAXI B', col: '#f1c40f', s: 3400, n: -105, v: -6.5, len: 26, beam: 4 },
         { name: 'MV DRUK', col: '#7f8c8d', s: 2200, n: -80, v: -3.0, len: 220 },
         { name: 'SLB UNION', col: '#2c3e50', s: 600, n: 1300, v: -4.5, len: 90, axis: 'n', nMin: RH + 100, nMax: 1350 },
       ],

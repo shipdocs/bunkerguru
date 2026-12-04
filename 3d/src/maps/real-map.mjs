@@ -3,8 +3,8 @@
 // Quays, terminals, berths and bridges are given as a point near the real wall; the
 // builder snaps them to that wall, so everything lies against the quay it belongs to.
 import { createWarp } from './warp.mjs';
+import { seaBeam } from './ship-size.mjs';
 import { createShape, landUse } from './shape.mjs';
-const SHIP_BEAM = 26;
 const headingOf = (tx, tz) => Math.atan2(tx, -tz); // forward = (sin h, −cos h)
 
 // A polyline with arc length: point, heading and nearest station.
@@ -119,7 +119,7 @@ export function buildReal(def) {
   const customers = def.berths.map((b, i) => {
     const w = quay(b.at[0], b.at[1], b.name),
       len = b.length || 200,
-      beam = SHIP_BEAM,
+      beam = b.beam ?? seaBeam(len),
       h = headingOf(w.tx, w.tz),
       shipX = w.qx + w.nx * (beam / 2 + 1),
       shipZ = w.qz + w.nz * (beam / 2 + 1),
@@ -281,7 +281,7 @@ export function buildReal(def) {
       s: t.s,
       v: t.v,
       length: t.len,
-      beam: t.len >= 150 ? SHIP_BEAM : t.len >= 80 ? 10 : t.len >= 30 ? 8 : 4,
+      beam: t.beam ?? (t.len >= 150 ? seaBeam(t.len) : t.len >= 80 ? 10 : t.len >= 30 ? 8 : 4),
       shuttle: !!t.path,
       escort: t.escort || null,
     })),

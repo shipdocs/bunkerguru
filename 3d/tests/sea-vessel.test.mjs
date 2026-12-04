@@ -39,8 +39,8 @@ const bounds = (g) => {
 
 test('elk zeeschip past op zijn eigen maat: lengte, breedte en een romp die blijft drijven', () => {
   for (const type of SEA_TYPES) {
-    const L = type === 'tug' ? 32 : type === 'ferry' ? 52 : 200,
-      B = type === 'tug' ? 10 : type === 'ferry' ? 8 : 26;
+    const SIZE = { tug: [32, 10], ferry: [52, 8], launch: [14, 4.5] };
+    const [L, B] = SIZE[type] || [200, 30];
     const g = build(type, L, B),
       box = bounds(g),
       size = box.getSize(new T.Vector3());
@@ -60,7 +60,9 @@ test('elk zeeschip past op zijn eigen maat: lengte, breedte en een romp die blij
 
 test('een schip is licht genoeg voor een telefoon en wordt in één keer getekend', () => {
   for (const type of SEA_TYPES) {
-    const g = batchVessel(build(type, type === 'tug' ? 32 : 250, type === 'tug' ? 10 : 26));
+    const SIZE = { tug: [32, 10], launch: [14, 4.5] };
+    const [L, B] = SIZE[type] || [250, 37.5];
+    const g = batchVessel(build(type, L, B));
     let triangles = 0,
       batched = 0,
       loose = 0;
@@ -95,6 +97,39 @@ test('de kaart kiest het model uit naam en maat, binnenvaart wordt een aak', () 
   const top = (g) => bounds(g).max.y;
   assert.ok(top(aak) < top(kust), 'de aak houdt een vlak dek, de kustvaarder krijgt haar kraan');
   assert.equal(seaTypeOf({}), 'bulk', 'zonder gegevens een gewoon vrachtschip');
+  // Havendienst: alles onder de 25 meter vaart in de haven, hoe het ook heet.
+  assert.equal(seaTypeOf({ name: 'WATERTAXI 2', length: 12, beam: 4 }), 'launch');
+  assert.equal(seaTypeOf({ name: 'LOODSBOOT', length: 18, beam: 5 }), 'launch');
+  assert.equal(seaTypeOf({ name: 'MS ONBEKEND', length: 14, beam: 4 }), 'launch');
+  // Boven de 300 m vaart er niets anders dan containers en ruwe olie.
+  assert.equal(seaTypeOf({ name: 'MSC GROOT', length: 380, beam: 57.5 }), 'container');
+  assert.equal(seaTypeOf({ name: 'MT VLIELAND', length: 333, beam: 50.5 }), 'tanker');
+});
+
+test('een containerreus van 400 meter blijft binnen het budget van een telefoon', () => {
+  // De stapels worden samengevoegd naarmate het schip groeit: een feeder tekent elke
+  // container los, een reus één blok per stapel. Zonder die regel kost dit schip meer
+  // dan 30 000 driehoeken, tweemaal het hele havenbeeld.
+  for (const [L, B] of [
+    [400, 61],
+    [380, 57.5],
+    [300, 45.5],
+    [150, 22.5],
+  ]) {
+    const g = batchVessel(build('container', L, B));
+    let triangles = 0;
+    g.traverse((o) => {
+      if (o.isMesh)
+        triangles += (o.geometry.index?.count || o.geometry.attributes.position.count) / 3;
+    });
+    assert.ok(triangles < 12000, `containerschip ${L} m: ${Math.round(triangles)} driehoeken`);
+    // Een reus steekt niet boven zijn eigen containers uit: de holte volgt de breedte,
+    // maar loopt vast op een grens die met de lengte meegroeit. Een stapel van zeven
+    // hoog meet een meter of 20; daar moet de romp onder blijven.
+    const fb = g.userData.freeboard;
+    assert.ok(fb <= B * HULLS.container.fb + 1e-6, `${L} m: holte volgt de breedte`);
+    assert.ok(fb < 20, `${L} m heeft geen torenhoge romp (${fb.toFixed(1)} m)`);
+  }
 });
 
 test('dezelfde romp in een andere kleur is een ander schip', () => {
