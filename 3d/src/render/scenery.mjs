@@ -1071,6 +1071,18 @@ export function createHarborScenery(scene, quality = { light: false }) {
   // Drawn 0.3 m proud of the land, so the collision edge stays where it is.
   const edges = [];
   single = quays;
+  // De muur zelf is lang en dun en staat in een mesh die altijd getekend wordt: die
+  // mag nooit in- en uitpoppen. Het kleine spul erop (bolders, fenders, de gele
+  // streep, stortsteen) gaat via near() wel in de detailtegels, zodat het op afstand
+  // vanzelf wegvalt. Op een kaart van 16 km scheelt dat tienduizenden driehoeken.
+  const near = (build) => {
+    single = null;
+    try {
+      build();
+    } finally {
+      single = quays;
+    }
+  };
   axis = 'affine'; // the wall and its coping follow the warped edge exactly
   for (const sg of shoreSegments) {
     // A real outline runs at any angle: the pieces are turned along their wall.
@@ -1125,14 +1137,17 @@ export function createHarborScenery(scene, quality = { light: false }) {
         flat(w(width), d(width), workingQuay ? '#828580' : '#a48c76', x, 4.17, z, rot);
         if (!quality.light && workingQuay && len >= 10) {
           const [sx, sz] = at(-2.2);
-          flat(
-            alongX ? len * 0.38 : 0.26,
-            alongX ? 0.26 : len * 0.38,
-            '#d6ad61',
-            sx,
-            4.22,
-            sz,
-            rot,
+          near(() =>
+            flat(
+              alongX ? len * 0.38 : 0.26,
+              alongX ? 0.26 : len * 0.38,
+              '#d6ad61',
+              sx,
+              4.22,
+              sz,
+              rot,
+              true,
+            ),
           );
         }
       }
@@ -1142,27 +1157,42 @@ export function createHarborScenery(scene, quality = { light: false }) {
       box(w(2.2), 0.34, d(2.2), industrial ? '#c4beb0' : '#c9baa5', cx, 4.12, cz, rot);
       if (!quality.light && len >= 10) {
         const [x, z] = at(-1.48);
-        box(0.83, 0.22, 0.7, '#73726b', x, 4.32, z, rot, true);
-        box(0.49, 0.68, 0.49, C.dark, x, 4.7, z, rot);
-        if (industrial) {
-          const [fx, fz] = at(0.43);
-          box(alongX ? 0.73 : 0.37, 3.05, alongX ? 0.37 : 0.73, '#22292e', fx, 1.64, fz, rot);
-        }
+        near(() => {
+          box(0.83, 0.22, 0.7, '#73726b', x, 4.32, z, rot, true);
+          box(0.49, 0.68, 0.49, C.dark, x, 4.7, z, rot, true);
+          // Fenders alleen waar een schip ligt: een kade van kilometers vol hangen
+          // kost driehoeken die je van 200 m toch niet ziet.
+          if (workingQuay) {
+            const [fx, fz] = at(0.43);
+            box(
+              alongX ? 0.73 : 0.37,
+              3.05,
+              alongX ? 0.37 : 0.73,
+              '#22292e',
+              fx,
+              1.64,
+              fz,
+              rot,
+              true,
+            );
+          }
+        });
       }
     } else {
       const [x, z] = at(-1.4);
       box(w(2.95), 0.21, d(2.95), '#687451', x, 4.05, z, rot);
       // Sparse armour stone and reed clumps, placed deterministically so the bank
       // reads as one continuous edge even as graphics detail switches with distance.
-      if (len >= 12 && hash2(sg.x + 7, sg.z - 31) < (SHAPE ? 0.32 : 0.46)) {
-        for (const u of [-0.27, 0.21]) {
-          const px = wallX + u * len * tangentX;
-          const pz = wallZ + u * len * tangentZ;
-          shape(leafGeo, '#969685', px, 2.85, pz, 1.36, 0.62, 1.05, rot, true);
-        }
-        const [rx, rz] = at(-2.15);
-        if (landAtM(rx, rz)) shape(leafGeo, '#788354', rx, 4.3, rz, 2.1, 0.5, 0.58, rot, true);
-      }
+      if (len >= 12 && hash2(sg.x + 7, sg.z - 31) < (SHAPE ? 0.32 : 0.46))
+        near(() => {
+          for (const u of [-0.27, 0.21]) {
+            const px = wallX + u * len * tangentX;
+            const pz = wallZ + u * len * tangentZ;
+            shape(leafGeo, '#969685', px, 2.85, pz, 1.36, 0.62, 1.05, rot, true);
+          }
+          const [rx, rz] = at(-2.15);
+          if (landAtM(rx, rz)) shape(leafGeo, '#788354', rx, 4.3, rz, 2.1, 0.5, 0.58, rot, true);
+        });
     }
     if (quality.light) continue;
     // A band of shade on the land behind the edge gives the quay its depth.

@@ -301,7 +301,7 @@ export function createWater(mesh, map, quality = { light: false }, renderer = nu
     shore: { value: shore.tex },
     shoreMin: { value: shore.min },
     shoreSize: { value: shore.size },
-    fogDensity: { value: 0.00026 },
+    fogDensity: { value: quality.fogDensity ?? 0.00026 },
     waves: { value: waveNormals(quality.light ? 128 : 256) },
     mirror: { value: null },
     mirrorOn: { value: 0 },

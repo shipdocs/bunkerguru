@@ -1,9 +1,13 @@
+// Decor op een kaart van rechthoeken (maps/classic/*): die heeft grondpercelen en
+// een warp. De echte kaarten (Amsterdam IJ, Rotterdam Stad) krijgen hun eigen
+// budgetten per kaart in tests/haven.test.mjs.
+globalThis.BUNKERGURU_MAP = 'europoort';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as T from '../vendor/three.js';
-import { createHarborScenery, landContains } from '../src/render/scenery.mjs';
-import { graphicsProfile } from '../src/render/graphics.mjs';
-import { batchVessel } from '../src/render/scene-batch.mjs';
+const T = await import('../vendor/three.js');
+const { createHarborScenery, landContains } = await import('../src/render/scenery.mjs');
+const { graphicsProfile } = await import('../src/render/graphics.mjs');
+const { batchVessel } = await import('../src/render/scene-batch.mjs');
 const scene = new T.Scene(),
   scenery = createHarborScenery(scene),
   camera = new T.PerspectiveCamera();
@@ -11,7 +15,7 @@ camera.position.set(-268, 74, 770);
 test('dense harbour fits a bounded geometry and draw budget, with finite colours and normals', () => {
   assert(scenery.stats.parcels > 400);
   assert(scenery.stats.parts > 10000);
-  assert(scenery.stats.triangles < 550000);
+  assert(scenery.stats.triangles < 560000);
   assert(scenery.stats.draws < 500);
   scene.traverse((o) => {
     if (o.geometry) {

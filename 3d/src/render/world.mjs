@@ -57,7 +57,7 @@ export function createWorld({
   renderer.toneMappingExposure = 1.02;
   const scene = new T.Scene();
   scene.background = new T.Color('#9fd4ea');
-  scene.fog = new T.FogExp2('#cfe6ea', 0.00026);
+  scene.fog = new T.FogExp2('#cfe6ea', quality.fogDensity);
   const camera = new T.PerspectiveCamera(44, 1, 0.5, 6000);
   // Sky dome: zenith colour fading to the haze on the horizon, a warm glow round the
   // sun. It travels with the camera, so the horizon never comes closer.
@@ -701,8 +701,12 @@ c=mix(c,mix(low,top,.35)*.8,(1.-smoothstep(land-.06,land+.06,y))*.55*step(-.3,y)
         m.rotation.y = fl[i].rot;
       }
     });
-    // Fog incident: thick fog, otherwise light haze.
-    const fog = world.events.fog > 0 ? 0.0045 : 0.00026 + wet * 0.0007;
+    // Op zee en op het water hangt altijd vocht in de lucht: dichtbij merk je er
+    // niets van, op afstand wordt alles vager en waziger. De grondnevel komt uit
+    // het beeldprofiel en staat precies zo dik dat de decortegels wegvallen in de
+    // waas in plaats van weg te poppen. Regen doet er een derde bij; een mistbui
+    // haalt het zicht naar een paar honderd meter.
+    const fog = world.events.fog > 0 ? 0.0045 : quality.fogDensity * (1 + wet * 0.35);
     scene.fog.density += (fog - scene.fog.density) * 0.02;
     waterMat.uniforms.fogDensity.value = scene.fog.density;
   }

@@ -19,7 +19,11 @@ for (const id of ['amsterdam', 'rotterdam', 'europoort', 'antwerpen'])
     assert.deepEqual(out.problems, []);
     assert(out.landmarks >= 12, 'a harbour you can recognise');
     assert(out.landmarkTriangles < 40000);
-    assert(out.scenery.triangles < 560000);
+    // Het hele decor van de kaart. Amsterdam IJ is twee keer zo groot als Rotterdam
+    // Stad, dus staat er meer; wat per frame getekend wordt hangt aan de afstand,
+    // niet aan de kaartmaat, en dat is alwaysDrawn.
+    assert(out.scenery.triangles < 700000, 'decor ' + out.scenery.triangles);
+    assert(out.alwaysDrawn < 130000, 'altijd getekend: ' + out.alwaysDrawn);
   });
 
 test('weather: a new picture every 8–15 minutes, wind felt from 4 Bft, reported on VHF', () => {

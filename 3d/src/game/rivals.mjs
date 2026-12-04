@@ -272,8 +272,20 @@ export function updateRivals(rivals, dt, player, traffic, fx = {}, gates = []) {
               i !== player.job?.berth &&
               !rivals.some((o) => o.target === i && o !== r),
           );
-        if (pool.length) rivalStartJob(r, pool[Math.floor(Math.random() * pool.length)], rivals);
-        else r.wait = 3 * SIM;
+        if (pool.length) {
+          // Een schipper pakt werk in de buurt, niet aan de andere kant van de haven.
+          // Uit de drie dichtstbijzijnde ligplaatsen, zodat ze niet allemaal dezelfde
+          // kiezen. Op een kaart van 18 km (Amsterdam IJ) scheelt dat een half uur
+          // varen per klus; op een korte kaart merk je er weinig van.
+          const near = pool
+            .sort(
+              (a, b) =>
+                Math.hypot(customers[a].x - r.x, customers[a].z - r.z) -
+                Math.hypot(customers[b].x - r.x, customers[b].z - r.z),
+            )
+            .slice(0, 3);
+          rivalStartJob(r, near[Math.floor(Math.random() * near.length)], rivals);
+        } else r.wait = 3 * SIM;
       }
       continue;
     }

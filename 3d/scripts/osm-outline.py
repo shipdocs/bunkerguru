@@ -75,7 +75,9 @@ def build(d, out, lat0, lon0, xw, xe, zmin, zmax):
     G = 50
     hw = (xe - xw) / 2
     cols, rows = int(2 * hw / G), int((zmax - zmin) / G)
-    CL = {'c': ['#e0dfdf', '#d9d0c9', '#f2dad9', '#c4b6ab', '#ffd6d1', '#f2efe9'],
+    # #f2efe9 staat er bewust niet bij: dat is de kale achtergrondkleur van de
+    # kaart, niet 'stad'. Zulke cellen blijven leeg en erven hieronder van de buren.
+    CL = {'c': ['#e0dfdf', '#d9d0c9', '#f2dad9', '#c4b6ab', '#ffd6d1'],
           'p': ['#ebdbe8', '#f0d4e7', '#efc8c8'],
           'g': ['#cdebb0', '#add19e', '#c8facc', '#aed1a0', '#cdebb1', '#c8d7ab', '#b5e3b5', '#def6c0', '#aacbaf']}
     rgb = lambda c: np.array([int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16)])
@@ -86,21 +88,30 @@ def build(d, out, lat0, lon0, xw, xe, zmin, zmax):
         X, Y = tile(lat, lon, z)
         return (X - x0) * 256, (Y - y0) * 256
 
-    grid = []
+    # Veel vlakken hebben geen eigen kleur: wegen, daken, kale grond. Die cellen
+    # blijven eerst leeg en krijgen daarna de klasse van de dichtstbijzijnde cel die
+    # wel een kleur had. Anders werd alles wat niet matchte 'stad', en zag een
+    # industriehaven als de Afrikahaven eruit als een woonwijk.
+    known = np.zeros((rows, cols), bool)
+    kind = np.zeros((rows, cols), np.uint8)
+    KEYS = list(CL)
     for r in range(rows):
-        row = ''
         for c in range(cols):
             u, v = pixel(-hw + (c + 0.5) * G, zmin + (r + 0.5) * G)
             u0, v0 = int(u - 8), int(v - 8)
-            best, bn = 'c', 0
+            best, bn = 0, 0
             if 0 <= u0 and 0 <= v0 and u0 + 16 <= a.shape[1] and v0 + 16 <= a.shape[0]:
                 blk = a[v0:v0 + 16, u0:u0 + 16].reshape(-1, 3)
-                for k, cs2 in CL.items():
-                    n = sum(int((np.abs(blk - rgb(cc)).max(1) < 6).sum()) for cc in cs2)
+                for i, k in enumerate(KEYS):
+                    n = sum(int((np.abs(blk - rgb(cc)).max(1) < 6).sum()) for cc in CL[k])
                     if n > bn:
-                        best, bn = k, n
-            row += best
-        grid.append(row)
+                        best, bn = i, n
+            kind[r, c] = best
+            known[r, c] = bn > 0
+    if known.any():
+        _, (ir, ic) = nd.distance_transform_edt(~known, return_indices=True)
+        kind = kind[ir, ic]
+    grid = [''.join(KEYS[kind[r, c]] for c in range(cols)) for r in range(rows)]
 
     def rle(s):
         o, i = '', 0
