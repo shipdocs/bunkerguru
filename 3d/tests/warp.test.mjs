@@ -1,5 +1,8 @@
 // The warp that bends the river and leans the basins (src/maps/warp.mjs): exactly
 // invertible, within the caps that keep the harbour sailable, and gentle at bridges.
+// Op een kaart van rechthoeken, want een echte omtrek (Amsterdam IJ, Rotterdam Stad)
+// wordt niet gebogen: daar is de wereld de kaart.
+globalThis.BUNKERGURU_MAP = 'europoort';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {

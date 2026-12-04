@@ -29,11 +29,17 @@ for (const l of LANDMARKS[MAP.id] || []) {
   for (const zone of [...terminals, ...waits, ...customers.map((c) => c.zone)])
     if (inRect(zone, x, z, 5)) problems.push(`${l.kind} ${l.name} stands in a berth`);
 }
-let triangles = 0;
+let triangles = 0,
+  // Wat elke frame hoe dan ook getekend wordt: de kademuur, het achterland en de
+  // schaduwband staan in één mesh per stuk en vallen niet op afstand weg. De
+  // tegels (harbour-block, quay-detail) worden wel gecull'd.
+  always = 0;
 scene.traverse((o) => {
   const p = o.geometry?.getAttribute?.('position');
   if (!p) return;
   if (o.name === 'landmark') triangles += p.count / 3;
+  if (o.name === 'quay-walls' || o.name === 'hinterland' || o.name === 'ground-shade')
+    always += p.count / 3;
   for (const n of p.array)
     if (!Number.isFinite(n)) {
       problems.push('NaN in ' + o.name);
@@ -47,6 +53,7 @@ console.log(
     problems,
     landmarks: lm.stats.count,
     landmarkTriangles: triangles,
+    alwaysDrawn: always,
     scenery: scenery.stats,
   }),
 );

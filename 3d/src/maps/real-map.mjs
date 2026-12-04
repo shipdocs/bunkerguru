@@ -344,8 +344,13 @@ function makeDecor(shape, useAt, bounds, landmarks) {
   };
   const near = (x, z, r) => landmarks.some((l) => Math.hypot(l.x - x, l.z - z) < (l.r || 0) + r);
   const out = [];
-  const STEP = 48,
-    W = bounds.halfWidth;
+  // Het decor staat op een raster. Op een grotere kaart wordt dat raster ruimer, zodat
+  // het aantal stukken ongeveer gelijk blijft: de camera ziet toch maar een hoek van de
+  // kaart, en de tekenkost hangt aan het totaal. 48 m tot zo'n 55 km2 (Rotterdam Stad),
+  // daarboven met de wortel van de oppervlakte mee (Amsterdam IJ: 110 km2 -> 68 m).
+  const W = bounds.halfWidth,
+    area = 2 * W * (bounds.zMax - bounds.zMin),
+    STEP = 48 * Math.max(1, Math.sqrt(area / 55.5e6));
   for (let x = -W + STEP / 2; x < W; x += STEP)
     for (let z = bounds.zMin + STEP / 2; z < bounds.zMax; z += STEP) {
       const px = x + (rnd() - 0.5) * 10,

@@ -16,6 +16,8 @@ test('scene builds finite geometry and UI supports start, delivery, office, upgr
       this.disabled = false;
       this.open = false;
       this.textContent = '';
+      this.width = 256;
+      this.height = 256;
       this.classList = { toggle() {}, add() {}, remove() {} };
     }
     append(...c) {
@@ -42,10 +44,26 @@ test('scene builds finite geometry and UI supports start, delivery, office, upgr
       if (!this.disabled) this.onclick?.();
     }
     getContext() {
-      return new Proxy(
-        {},
-        { get: (o, k) => o[k] ?? (() => {}), set: (o, k, v) => ((o[k] = v), true) },
-      );
+      // Genoeg canvas om de grondtextuur van een echte kaart te kunnen bakken:
+      // createImageData moet een echte buffer teruggeven, de rest mag niets doen.
+      const self = this;
+      const base = {
+        createImageData: (w, h) => ({
+          width: w,
+          height: h,
+          data: new Uint8ClampedArray(w * h * 4),
+        }),
+        getImageData: (x, y, w, h) => ({
+          width: w,
+          height: h,
+          data: new Uint8ClampedArray(w * h * 4),
+        }),
+        canvas: self,
+      };
+      return new Proxy(base, {
+        get: (o, k) => o[k] ?? (() => {}),
+        set: (o, k, v) => ((o[k] = v), true),
+      });
     }
   }
   const html = await readFile(
@@ -250,8 +268,10 @@ test('scene builds finite geometry and UI supports start, delivery, office, upgr
   });
   // Decor hoort in één mesh te zitten; losse meshes zijn de uitzondering. Elk schip
   // kost er drie: de romp in één tekenbeurt plus twee navigatielichten, die los
-  // blijven omdat ze gloeien. De grens groeit dus mee met de drukte op de kaart.
-  assert(count < 940, 'scene should batch decorative meshes: ' + count);
+  // blijven omdat ze gloeien. Daarnaast staat het decor in tegels die op afstand
+  // worden weggelaten: hoe groter de kaart, hoe meer tegels. Amsterdam IJ is 16 km
+  // lang en komt op ruim 1300; de grens groeit dus mee met de kaart.
+  assert(count < 1500, 'scene should batch decorative meshes: ' + count);
   assert(vertices > 10000);
   $('graphics').click();
   assert.equal($('graphics').textContent, 'Beeld: zuinig');

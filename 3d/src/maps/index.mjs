@@ -1,6 +1,6 @@
 import { buildClassic } from './classic-map.mjs';
 import { buildReal, inObb, inPoly } from './real-map.mjs';
-import amsterdam from './classic/amsterdam.mjs';
+import amsterdam from './real/amsterdam.mjs';
 import rotterdam from './real/rotterdam.mjs';
 import europoort from './classic/europoort.mjs';
 import antwerpen from './classic/antwerpen.mjs';

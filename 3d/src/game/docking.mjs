@@ -1,8 +1,7 @@
 // Docking as the skill moment: every make-fast alongside a seagoing ship or a terminal
 // is rated with 1–3 anchors on speed, angle and the gap left to the quay or hull.
 import { customers, terminals, nearestQuay } from '../maps/index.mjs';
-const SHIP_HALF_BEAM = 13,
-  OWN_HALF_BEAM = 5.5;
+const OWN_HALF_BEAM = 5.5;
 const hdgErr = (a, b) => {
   const d = (((a - b) % Math.PI) + Math.PI) % Math.PI;
   return (Math.min(d, Math.PI - d) * 180) / Math.PI;
@@ -13,7 +12,9 @@ export function dockGap(s, to) {
     const b = customers.find((c) => c.id === to.id);
     // Sideways off the ship's centre line (starboard of heading h = (cos h, sin h)).
     const lateral = Math.abs((s.x - b.shipX) * Math.cos(b.h) + (s.z - b.shipZ) * Math.sin(b.h));
-    return Math.max(0, lateral - SHIP_HALF_BEAM - OWN_HALF_BEAM);
+    // De halve breedte van dit schip, niet een vaste 26 m: langs een tanker van 50 m
+    // breed lig je anders volgens het spel nog veertien meter uit de wal.
+    return Math.max(0, lateral - (b.beam ?? 26) / 2 - OWN_HALF_BEAM);
   }
   return Math.max(0, (nearestQuay(s.x, s.z)?.d ?? Infinity) - OWN_HALF_BEAM);
 }
